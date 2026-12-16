@@ -11057,7 +11057,7 @@ banco	inicio_ms	fin_ms	hablante	texto
 1242	10790	11790	SIENNA	¡Follar,
 1242	12820	15460	AMBER	casarte o matar!
 1242	17280	21060	AMBER	Os hemos echado de menos, zorras. Una semana es demasiado tiempo sin vernos.
-1242	21500	22560	SIENNA	¿Con dónde eres tú, Romeo?
+1242	21500	22560	SIENNA	Romeo, Romeo, ¿dónde estás que no te veo?
 1242	23300	28840	AMBER	Somos las poéticas reinas de la lefa del crimen real, Amber y Sienna.
 1242	28305	29305	SIENNA	¡Hola!
 1242	28984	32977	AMBER	Hola. Aquí volvemos a la carga con un nuevo episodio de Follar,

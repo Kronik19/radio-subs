@@ -33,7 +33,14 @@ $rel = $rels | Where-Object { -not $_.draft } | Select-Object -First 1
 if (-not $rel) { Fin 'No hay versiones publicadas / No releases found.' 2 }
 $tag = $rel.tag_name
 Write-Host "radio-subs: ultima version / latest: $tag"
-if ($tag -eq $local) { Fin 'Ya tienes la ultima version / Already up to date.' 0 }
+function Num([string]$t) {
+    if ($t -match '(\d+)\.(\d+)\.(\d+)') { return [version]"$($Matches[1]).$($Matches[2]).$($Matches[3])" }
+    return $null
+}
+$nl = Num $local; $nr = Num $tag
+if ($tag -eq $local -or ($nl -and $nr -and $nr -le $nl)) {
+    Fin 'Ya tienes la ultima version / Already up to date.' 0
+}
 
 $asset = $rel.assets | Where-Object { $_.name -match '\.(rar|zip)$' } | Select-Object -First 1
 if (-not $asset) { Fin 'La version no trae paquete / Release has no package.' 2 }

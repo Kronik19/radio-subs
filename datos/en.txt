@@ -11057,7 +11057,7 @@ banco	inicio_ms	fin_ms	hablante	texto
 1242	10790	11790	SIENNA	Fuck,
 1242	12820	15460	AMBER	Marry, Murder!
 1242	17280	21060	AMBER	We missed you, sluts. A week is far too long to be apart.
-1242	21500	22560	SIENNA	With art thou, Romeo?
+1242	21500	22560	SIENNA	Wherefore art thou, Romeo?
 1242	23300	28840	AMBER	We are the poetic cum queens of true crime, Amber and Sienna.
 1242	28305	29305	SIENNA	Hi!
 1242	28984	32977	AMBER	Hi. Back at it again with a brand new Fuck,
