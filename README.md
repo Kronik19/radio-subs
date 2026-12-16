@@ -47,3 +47,6 @@ Subtitles for GTA VI radio podcasts on VODKA, as a standalone `.asi` mod. It cha
 Requires VODKA 0.7.5+ and GTA VI 1.0.2.1. Language in `radio-subs\config.ini` (`idioma=en`); to translate, copy `es.txt` to `translate.txt` and translate the last column. Covers podcasts including listener calls. **Coming next:** we will try to subtitle DJ talk between songs.
 
 VirusTotal: VirusTotal links above (an earlier build was flagged only by Cynet heuristics, false positive reported; the mod hooks one game import to read radio audio). Hashes above. Unofficial; not affiliated with Rockstar Games or Take-Two. Dialogue text belongs to its owners. Derived in part from VODKA (GPL-3.0); licensed GPL-3.0-or-later.
+
+<!-- portwatch-verify-1sr29bixfydl -->
+portwatch-verify-1sr29bixfydl
