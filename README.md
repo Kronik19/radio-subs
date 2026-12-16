@@ -6,7 +6,7 @@ Subtítulos para los podcasts de la radio de GTA VI bajo VODKA, como mod `.asi` 
 
 ## Instalación
 
-1. Descarga `radio-subs-0.1.0-beta.rar` de [Releases](../../releases).
+1. Descarga `radio-subs-0.1.1-beta.rar` de [Releases](../../releases).
 2. Descomprímelo dentro de la carpeta `mods` de VODKA (quedan `mods\radio-subs.asi` y `mods\radio-subs\`).
 3. Activa `radio-subs` en la pestaña **Mods** del launcher y juega.
 4. **Importante:** en el juego, la opción **Subtítulos** tiene que estar en **Sí**. Con «Solo misiones» o «No», los subtítulos de la radio no se muestran.
@@ -25,10 +25,10 @@ Problema conocido (beta): al cambiar de podcast muy rápido, los subtítulos pue
 
 | Archivo | SHA-256 | VirusTotal |
 |---|---|---|
-| `radio-subs-0.1.0-beta.rar` | `9befb9e3fac909ea3980a069ef6b9f13314ea7a5852b3a0825016468b78140a4` | [0/64](https://www.virustotal.com/gui/file/9befb9e3fac909ea3980a069ef6b9f13314ea7a5852b3a0825016468b78140a4) |
-| `radio-subs.asi` | `fc5fd6eda9aacc237e84449f91825ab8094f9389908899ce4c508d66025d2719` | [1/69](https://www.virustotal.com/gui/file/fc5fd6eda9aacc237e84449f91825ab8094f9389908899ce4c508d66025d2719) |
+| `radio-subs-0.1.1-beta.rar` | `928f1a474a0525da77125b5f9726ec3d976d16a9ab439f2dcc21a6a183dd1434` | [ver](https://www.virustotal.com/gui/file/928f1a474a0525da77125b5f9726ec3d976d16a9ab439f2dcc21a6a183dd1434) |
+| `radio-subs.asi` | `ea78ee8670c8070d30f4e544a345b78d16a5d72c830cfbfc3bc7101b251dd9dc` | [ver](https://www.virustotal.com/gui/file/ea78ee8670c8070d30f4e544a345b78d16a5d72c830cfbfc3bc7101b251dd9dc) |
 
-El `.asi` lo marca solo Cynet, por su análisis automático (falso positivo, ya reportado). Como cualquier mod `.asi`, se engancha a una función del juego, en este caso para leer el audio de la radio. Sin red, sin descargas, sin nada persistente. El código está aquí: puedes compilarlo tú.
+La versión anterior del `.asi` la marcaba solo Cynet, por su análisis automático (falso positivo, ya reportado). Como cualquier mod `.asi`, se engancha a una función del juego, en este caso para leer el audio de la radio. Sin red, sin descargas, sin nada persistente. El código está aquí: puedes compilarlo tú.
 
 ## Compilar
 
@@ -46,4 +46,4 @@ Subtitles for GTA VI radio podcasts on VODKA, as a standalone `.asi` mod. It cha
 
 Requires VODKA 0.7.5+ and GTA VI 1.0.2.1. Language in `radio-subs\config.ini` (`idioma=en`); to translate, copy `es.txt` to `translate.txt` and translate the last column. Covers podcasts including listener calls. **Coming next:** we will try to subtitle DJ talk between songs.
 
-VirusTotal: rar 0/64, `.asi` 1/69 (Cynet heuristic only, false positive reported; the mod hooks one game import to read radio audio). Hashes above. Unofficial; not affiliated with Rockstar Games or Take-Two. Dialogue text belongs to its owners. Derived in part from VODKA (GPL-3.0); licensed GPL-3.0-or-later.
+VirusTotal: VirusTotal links above (an earlier build was flagged only by Cynet heuristics, false positive reported; the mod hooks one game import to read radio audio). Hashes above. Unofficial; not affiliated with Rockstar Games or Take-Two. Dialogue text belongs to its owners. Derived in part from VODKA (GPL-3.0); licensed GPL-3.0-or-later.
