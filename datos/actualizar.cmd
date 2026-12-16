@@ -1,5 +1,6 @@
 @echo off
-rem radio-subs: doble clic para actualizar el mod / double-click to update the mod.
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0actualizar.ps1" %*
-echo.
+setlocal DisableDelayedExpansion
+"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%~dp0actualizar.ps1"
+set "RC=%ERRORLEVEL%"
 pause
+exit /b %RC%
