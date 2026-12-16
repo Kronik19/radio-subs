@@ -9,6 +9,7 @@ Subtítulos para los podcasts de la radio de GTA VI bajo VODKA, como mod `.asi` 
 1. Descarga `radio-subs-0.1.0-beta.rar` de [Releases](../../releases).
 2. Descomprímelo dentro de la carpeta `mods` de VODKA (quedan `mods\radio-subs.asi` y `mods\radio-subs\`).
 3. Activa `radio-subs` en la pestaña **Mods** del launcher y juega.
+4. **Importante:** en el juego, la opción **Subtítulos** tiene que estar en **Sí**. Con «Solo misiones» o «No», los subtítulos de la radio no se muestran.
 
 Desinstalar: borra `radio-subs.asi` y la carpeta `radio-subs` de `mods`. No deja nada más.
 
@@ -41,7 +42,7 @@ Mod no oficial, sin relación con Rockstar Games ni Take-Two. Los textos de `dat
 
 Subtitles for GTA VI radio podcasts on VODKA, as a standalone `.asi` mod. It changes neither VODKA nor the game.
 
-**Install:** download the `.rar` from Releases, extract it into VODKA's `mods` folder, enable `radio-subs` in the launcher's **Mods** tab. **Uninstall:** delete `radio-subs.asi` and the `radio-subs` folder.
+**Install:** download the `.rar` from Releases, extract it into VODKA's `mods` folder, enable `radio-subs` in the launcher's **Mods** tab. **Important:** the game's **Subtitles** option must be set to **On**; with "Missions only" or "Off" radio captions are hidden. **Uninstall:** delete `radio-subs.asi` and the `radio-subs` folder.
 
 Requires VODKA 0.7.5+ and GTA VI 1.0.2.1. Language in `radio-subs\config.ini` (`idioma=en`); to translate, copy `es.txt` to `translate.txt` and translate the last column. Covers podcasts including listener calls. **Coming next:** we will try to subtitle DJ talk between songs.
 
