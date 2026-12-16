@@ -9923,7 +9923,7 @@ banco	inicio_ms	fin_ms	hablante	texto
 1233	689310	690310	ROXY	Yeah, of course. Bottom shelf right there.
 1233	690610	696170	N-O-R-E	And then it's nickels, pennies, and then you know what it is? Real Dimez, motherfucker!
 1233	696170	697170	DJ EFN	Hey!
-1234	18040	20482	N-O-R-E	What it good be, hopefully what it should be, this your boy N.O.R.E.-A.
+1234	18040	20482	N-O-R-E	What it could be, hopefully what it should be, this your boy N.O.R.E.!
 1234	20482	22000	DJ EFN	What up, it's DJ EFN.
 1234	22060	23660	N-O-R-E	And it's Drunk Kings, and we in the building, make some noise!
 1234	27800	30380	N-O-R-E	Man, I ain't gonna lie, we've been doing this for a long time, man.
@@ -10229,9 +10229,9 @@ banco	inicio_ms	fin_ms	hablante	texto
 1235	179110	180110	N-O-R-E	Yeah. Was you smoking wax?
 1235	180110	181750	WAX	Um, nah, I try—I gotta keep it professional, you know.
 1235	181750	187097	WAX	I—you don't wanna get caught up 'cause it's real easy, you know. So, um, so I'll give you a quick rundown.
-1235	187097	191522	WAX	Basically before, you know, Jack of Hearts, it was a recording studio that was called Axe Records.
+1235	187097	191522	WAX	Basically before, you know, Jack of Hearts, it was a recording studio that was called AXXXE Records.
 1235	191522	192522	DJ EFN	Okay.
-1235	192522	193944	WAX	Like Axe Records, not ass, but Axe.
+1235	192522	193944	WAX	Like AXXXE Records, not ass, but AXXXE.
 1235	194290	195328	DJ EFN	Like A-X?
 1235	195328	197404	WAX	Yeah, A-X-X-X-E.
 1235	197404	198566	DJ EFN	Okay. Oh, so exotic shit, you know. Got it.
@@ -10443,7 +10443,7 @@ banco	inicio_ms	fin_ms	hablante	texto
 1237	18560	21127	N-O-R-E	What it could be, homies, what it should be! It's your boy, N.O.R.E.
 1237	21127	22580	DJ EFN	What up, it's DJ EFN.
 1237	22620	27560	N-O-R-E	And this motherfucking Drunk Kings! Make some noise! Yeah, let's make some noise!
-1237	27720	32420	N-O-R-E	Hey, let's get straight to it. It's the show! DJ Stevie J J is in the building! Let's make some noise!
+1237	27720	32420	N-O-R-E	Hey, let's get straight to it. It's the Show! DJ Stevie J is in the building! Let's make some noise!
 1237	34200	35660	N-O-R-E	Holy moly guacamole! Let's go, man!
 1237	35780	38752	DJ STEVIE J	Shit, we only getting started now. I'm already on my third one. Let's get it popping, Nore.
 1237	39080	41740	N-O-R-E	Okay, well, you in good company, man. Let's get straight into it. Salud!
@@ -10532,13 +10532,13 @@ banco	inicio_ms	fin_ms	hablante	texto
 1237	297260	301140	DJ EFN	Before we close out, we gotta ask you why Vibe is so important to the crib.
 1237	301140	305820	DJ STEVIE J	Look, man, Vice City got the best artists. Without a venue in the city to put them on,
 1237	306100	311416	DJ STEVIE J	their career might as well be over, straight up. Listen, at Vibe, the iconic Doigt d'Or Hotel, we the
-1237	311416	317280	DJ STEVIE J	biggest hip-hop party in the world, with the most celebrities, and me, DJ Stevie J J, the motherfucking show.
+1237	311416	317280	DJ STEVIE J	biggest hip-hop party in the world, with the most celebrities, and me, DJ Stevie J, the motherfucking Show.
 1237	317700	318860	N-O-R-E	Man, we gotta toast to that, man.
 1237	318940	324040	N-O-R-E	That's beautiful, man. He ain't lying, man. I seen it with my own two eyes, my own—his eyes, and my own eye.
-1237	324840	328620	DJ EFN	DJ Stevie J J, from everybody at Drunk Kings, we want to thank you for your time, brother.
+1237	324840	328620	DJ EFN	DJ Stevie J, from everybody at Drunk Kings, we want to thank you for your time, brother.
 1237	327970	329270	N-O-R-E	Thank you for just coming through!
-1237	328620	330694	DJ EFN	Everybody give it up for DJ Stevie J J!
-1237	330694	335900	N-O-R-E	DJ Stevie J J! Give him his goddamn flowers! Goddamn roses!
+1237	328620	330694	DJ EFN	Everybody give it up for DJ Stevie J!
+1237	330694	335900	N-O-R-E	DJ Stevie J! Give him his goddamn flowers! Goddamn roses!
 1237	336120	337120	DJ STEVIE J	Love, love.
 1237	337120	338120	N-O-R-E	With thorns in it!
 1238	4160	9500	REAGAN CARTER	The year was 2014, and if you spun the dial on your car radio...
@@ -10911,7 +10911,7 @@ banco	inicio_ms	fin_ms	hablante	texto
 1241	53650	58290	REAGAN CARTER	Reagan Carter, sponsored by Black Dragon Power Drink. Chase the dragon.
 1241	60740	64888	REAGAN CARTER	Ugh, whoosh. And there's that headache again.
 1241	83440	88032	REAGAN CARTER	I know what you're thinking. How did we get here? Let's rewind.
-1241	88032	92253	OYENTE	It was a dead old man, horseshit, and diamond day.
+1241	88032	92253	J.B. BRADSHAW	It was a dead-old-man, horse-shitted-diamond day.
 1241	92253	95457	WADE HEBERT	I-I was in a titty bar.
 1241	95457	101743	REAGAN CARTER	My neighbors have turned into demons, and they are holding a satanic ritual.
 1241	101743	108060	REAGAN CARTER	Here, listen. And I'm an actress, purse retail technician, infant cosmetics consultant—
@@ -10943,7 +10943,7 @@ banco	inicio_ms	fin_ms	hablante	texto
 1241	243230	248690	REAGAN CARTER	Oh my god, wait. Could you say, "Justice just got real"?
 1241	248970	250090	DAVE NORTON	I'm not gonna say that.
 1241	250530	255790	REAGAN CARTER	No way! It's you! You're the host of that reality cop show,
-1241	255910	259570	REAGAN CARTER	The Underbelly of Paradise of Paradise! Oh god, what is your name? Steven Haines?
+1241	255910	259570	REAGAN CARTER	The Underbelly of Paradise! Oh God, what is your name? Steven Haines?
 1241	261550	266763	DAVE NORTON	It's Dave Norton. And most people think I did a much better job presenting than Hack Haines,
 1241	266763	272750	DAVE NORTON	until a certain movie producer bought the show and had me kicked off, as I was photogenically challenged.
 1241	273650	280375	REAGAN CARTER	Wow, and people say I overshare. Which I don't anymore, because I've dealt with my strict
@@ -11783,7 +11783,7 @@ banco	inicio_ms	fin_ms	hablante	texto
 1245	267560	268560	AMBER	Yes, we do.
 1245	268560	274300	SIENNA	And we all know the best way to welcome a new mayor is with a specialty Fuck, Marry, Murder cocktail.
 1245	274480	275600	AMBER	Fuck yeah, it is.
-1245	275600	280140	SIENNA	Today we've got the Semen Breeze, a pillock classic with extra cranberry,
+1245	275600	280140	SIENNA	Today we've got the Semen Breeze, a Pîlok classic with extra cranberry,
 1245	280320	285280	SIENNA	because bitch, I'm getting a UTI just thinking about how many dicks are inside of me at the current moment.
 1245	285560	287020	AMBER	Mmm, I guess she caps out at three.
 1245	287180	288180	SIENNA	Amber!
@@ -11938,7 +11938,7 @@ banco	inicio_ms	fin_ms	hablante	texto
 1246	124207	130970	AMBER	turns out this mystery dick belonged to the first victim of the Bohan Beach Killer.
 1246	131110	133110	SIENNA	And to celebrate, we've got a cocktail!
 1246	133670	137370	AMBER	We're sipping on Sex Under the Beach today. Cheers, sluts!
-1246	137450	141290	SIENNA	Cheers! It's like a Sex on the Beach, but with a lot more Pillock vodka.
+1246	137450	141290	SIENNA	Cheers! It's like a Sex on the Beach, but with a lot more Pîlok Vodka.
 1246	141630	145430	AMBER	And a lot less sand in your vagina, which, as I said earlier, we love.
 1246	146490	151370	AMBER	So, the police are searching high and low for whoever the fuck this rando dick belonged to,
 1246	151370	153230	AMBER	'cause like, what good is a dick without a body?
@@ -12135,7 +12135,7 @@ banco	inicio_ms	fin_ms	hablante	texto
 1247	159460	160960	SIENNA	Thank god, I need a drink.
 1247	160960	163680	AMBER	You took like three shots at 9:00 a.m. this morning.
 1247	163880	165580	SIENNA	So? Judgy.
-1247	165920	172500	AMBER	This week's drink is a Love on the Rocks: our take on a Cosmo with our fave, Pillock vodka and glitter.
+1247	165920	172500	AMBER	This week's drink is a Love on the Rocks: our take on a Cosmo with our fave, Pîlok Vodka, and glitter.
 1247	173020	174020	SIENNA	Cheers, sluts!
 1247	174250	175250	AMBER	In my glitteris!
 1247	175620	176620	SIENNA	Ew!
@@ -12585,7 +12585,7 @@ banco	inicio_ms	fin_ms	hablante	texto
 1249	436340	441100	FREDDIE	Oh, you cannot come to The Safe Trap empty-handed at all. At all.
 1249	441940	444940	DONNY	Man, I'm just happy to be here, brother. Just happy to be here.
 1249	445920	447020	FREDDIE	I can tell, nigga.
-1249	447770	450910	REENA	All right, we got another question in coming in from Lifeinvader this time:
+1249	447770	450910	REENA	All right, we got another question coming in from Lifeinvader this time:
 1249	451190	455730	REENA	"Is five million worth five years jail time?" That's a good question.
 1249	456350	461170	FREDDIE	Is five million dollars worth five years jail time? Yes.
 1249	461510	464290	DONNY	Okay. We got a call.
@@ -13046,7 +13046,7 @@ banco	inicio_ms	fin_ms	hablante	texto
 1252	179940	182940	NARRADOR	Like incest, smuggling wasn't new. It was tradition.
 1252	183100	186100	SONNY SOMMERS III	They was bootlegging and running booze out of here in Prohibition days.
 1252	186420	191300	SONNY SOMMERS III	We did exotic animals, guns, immigrants. Anything needing bringing in, we brung it.
-1252	191728	194320	NARRADOR	Robby Robby Robinson IV is a boat captain and tour guide.
+1252	191728	194320	NARRADOR	Robby Robinson IV is a boat captain and tour guide.
 1252	194400	196200	ROBBY ROBINSON IV	We gotta be extra careful out here.
 1252	196460	202560	ROBBY ROBINSON IV	The skunk ape can sneak up on y'all at any second. 'Specially this time of year. It's mating season.
 1252	202800	207590	NARRADOR	He's also a self-proclaimed expert on the skunk ape, the mythological Leonida Bigfoot that supposedly lurks
