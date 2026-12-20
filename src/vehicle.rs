@@ -57,6 +57,24 @@ pub fn seat() -> Seat {
     }
 }
 
+/// In play (no frontend or pause, local player present), with a valid player
+/// ped that is not in a vehicle. `Seat::None` alone also covers menus.
+pub fn on_foot() -> bool {
+    let base = BASE.load(Ordering::Acquire);
+    if base == 0 || !in_play(base) {
+        return false;
+    }
+    // SAFETY: as in `seat`.
+    unsafe {
+        let player = ((base + LOCAL_PLAYER) as *const u64).read_unaligned();
+        if !ptr_ok(player) || ((player + 0x30) as *const u8).read() != ENTITY_TYPE_PED {
+            return false;
+        }
+        let handle = ((player + 0x9c) as *const u32).read_unaligned();
+        vehicle_ped_is_in(base, player, handle).is_none()
+    }
+}
+
 fn ptr_ok(at: u64) -> bool {
     at >= 0x1_0000 && (at >> 47) == 0 && (at & 3) == 0
 }

@@ -422,6 +422,58 @@ fn player_gate_follows_headphones_on_foot() {
     assert!(gate.pick(Some((0, false)), false, &[bank(1242, s(6_000))], s(6_000)).is_none());
 }
 
+/// Seen in game: `Seated` 61 ms before the car radio comes on by itself. The
+/// headphones' podcast must not come back on the car's automatic tune.
+#[test]
+fn getting_in_with_a_late_automatic_tune_shows_nothing() {
+    let t0 = Instant::now();
+    let s = |ms: u64| t0 + Duration::from_millis(ms);
+    let mut gate = live::PlayerGate::default();
+    let mut display = live::Display::default();
+    gate.set_headphones(true);
+    gate.pick_for_display(Some((0, false)), false, &[], s(0), &mut display);
+    let got = gate.pick_for_display(Some((0xa000, true)), false, &[bank(1236, s(300))], s(300), &mut display);
+    assert_eq!(got.map(|x| x.bank), Some(1236));
+    // Gets in: seat first, the car's radio 61 ms later on the same and on another station.
+    for station in [0xa000_u64, 0xb000] {
+        let mut g = live::PlayerGate::default();
+        let mut d = live::Display::default();
+        g.set_headphones(true);
+        g.pick_for_display(Some((0, false)), false, &[], s(0), &mut d);
+        assert!(g.pick_for_display(Some((0xa000, true)), false, &[bank(1236, s(300))], s(300), &mut d).is_some());
+        g.set_headphones(false);
+        assert!(g.pick_for_display(Some((0, false)), true, &[bank(1236, s(10_000))], s(10_000), &mut d).is_none());
+        for ms in [10_061, 12_000, 30_000, 60_000] {
+            let got = g.pick_for_display(Some((station, true)), true, &[bank(1236, s(ms))], s(ms), &mut d);
+            assert!(got.is_none(), "station {station:#x} at {ms}");
+        }
+    }
+}
+
+/// Car -> headphones keeping the station pointer: the new podcast is followed.
+#[test]
+fn car_to_headphones_follows_the_new_podcast() {
+    let t0 = Instant::now();
+    let s = |ms: u64| t0 + Duration::from_millis(ms);
+    let mut gate = live::PlayerGate::default();
+    let mut display = live::Display::default();
+    gate.pick_for_display(Some((0, false)), true, &[], s(0), &mut display);
+    gate.pick_for_display(Some((0, false)), true, &[], s(5_000), &mut display);
+    let got = gate.pick_for_display(Some((0xa000, true)), true, &[bank(1236, s(5_300))], s(5_300), &mut display);
+    assert_eq!(got.map(|x| x.bank), Some(1236));
+    // Out of the car with the radio still reported on, then headphones on.
+    gate.set_headphones(true);
+    let mut followed = None;
+    for ms in (6_000..40_000).step_by(500) {
+        let fresh = [bank(1242, s(ms))];
+        if let Some(x) = gate.pick_for_display(Some((0xa000, true)), false, &fresh, s(ms), &mut display) {
+            followed = Some((x.bank, ms));
+            break;
+        }
+    }
+    assert_eq!(followed.map(|(b, _)| b), Some(1242));
+}
+
 /// Without headphones (a vehicle in the manager), on foot never shows.
 #[test]
 fn player_gate_on_foot_without_headphones_stays_hidden() {

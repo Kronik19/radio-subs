@@ -478,7 +478,7 @@ fn display(source: Source, mut probe: Option<Probe>) {
         let (active, muted) = if player_gate_enabled() {
             let radio = crate::radio_player::player();
             let seated = !matches!(crate::vehicle::seat(), crate::vehicle::Seat::None);
-            gate.set_headphones(!seated && crate::radio_player::no_vehicle());
+            gate.set_headphones(!seated && crate::vehicle::on_foot() && crate::radio_player::no_vehicle());
             let muted = audible_station(radio, seated || gate.headphones).is_none();
             (gate.pick_for_display(radio, seated, &all, now, &mut caption), muted)
         } else {
@@ -695,7 +695,23 @@ pub(super) struct PlayerGate {
     /// On foot and the radio manager has no vehicle: the radio, if on, is the
     /// headphones. Putting them on is a tune by the player (unlike getting in).
     pub(super) headphones: bool,
+    /// The seat rose at this time and the car's own radio has not come on yet
+    /// (observed in game: `Seated` 61 ms before the automatic `on=1`).
+    pending_got_in: Option<Instant>,
+    /// Last radio the player listened through; switching car <-> headphones
+    /// forgets what the other one was following.
+    last_source: Option<Fuente>,
+    observed: bool,
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Fuente {
+    Car,
+    Headphones,
+}
+
+/// How long after sitting down the first tune still counts as the car's own.
+const GOT_IN_WINDOW: Duration = Duration::from_secs(2);
 
 /// A bank first seen this long before the anchor still counts (fingerprints
 /// land on 1 packet in 10, and the poll is 1 frame late at most).
@@ -722,16 +738,49 @@ impl PlayerGate {
                 .or_insert((now, now));
         }
         self.first_seen.retain(|_, e| now.saturating_duration_since(e.1) <= IDLE * 2);
-        let got_in = seated && !self.seated;
+        // The very first poll is not "getting in": the game may load seated.
+        if seated && !self.seated && self.observed {
+            self.pending_got_in = Some(now);
+        } else if !seated {
+            self.pending_got_in = None;
+        }
+        self.observed = true;
         self.seated = seated;
-        let Some(tuned) = audible_station(radio, seated || (self.headphones && !seated)) else {
+        let source = if seated {
+            Some(Fuente::Car)
+        } else if self.headphones {
+            Some(Fuente::Headphones)
+        } else {
+            None
+        };
+        if let Some(src) = source
+            && self.last_source.is_some_and(|last| last != src)
+        {
+            // Car <-> headphones: nothing followed on the other one carries over.
+            self.remembered = None;
+            self.station = None;
+            self.locked = None;
+            self.seat_drop = None;
+        }
+        if source.is_some() {
+            self.last_source = source;
+        }
+        let Some(tuned) = audible_station(radio, source.is_some()) else {
             if let (Some(station), Some(bank)) = (self.station, self.locked) {
                 self.remembered = Some((station, bank));
             }
             self.station = None;
             self.locked = None;
+            if self.pending_got_in.is_some_and(|t| now.saturating_duration_since(t) > GOT_IN_WINDOW) {
+                self.pending_got_in = None;
+            }
             return None;
         };
+        // The first tune right after sitting down is the car's, not the player's.
+        let got_in = self
+            .pending_got_in
+            .take()
+            .is_some_and(|t| now.saturating_duration_since(t) <= GOT_IN_WINDOW);
         if self.station != Some(tuned) {
             self.station = Some(tuned);
             self.anchor = (!got_in).then_some(now);
@@ -808,6 +857,10 @@ impl PlayerGate {
         now: Instant,
         caption: &mut Display,
     ) -> Option<Sync> {
+        if self.headphones {
+            // A seat drop is a car-only glitch (the manager keeps its vehicle).
+            self.seat_drop = None;
+        }
         self.track_seat_drop(radio, seated, now);
         let active = self.pick(radio, seated, all, now);
         if self.paused_playing.is_some_and(|(station, _)| {
@@ -837,7 +890,7 @@ impl PlayerGate {
     }
 
     fn track_seat_drop(&mut self, radio: Option<(u64, bool)>, seated: bool, now: Instant) {
-        if !seated && self.seated && self.paused_playing.is_none()
+        if !seated && self.seated && !self.headphones && self.paused_playing.is_none()
             && let Some((station, previous)) = self.last_playing
             && radio == Some((station, true))
             && self.station == Some(station)

@@ -193,7 +193,7 @@ try {
     }
     Carpeta-Ok $Mods; Carpeta-Ok $PSScriptRoot
     $verFile = Join-Path $PSScriptRoot 'version.txt'
-    $local = if (Test-Path -LiteralPath $verFile -PathType Leaf) { (Get-Content -LiteralPath $verFile -Raw).Trim() } else { '' }
+    $local = if (Test-Path -LiteralPath $verFile -PathType Leaf) { ([string](Get-Content -LiteralPath $verFile -Raw)).Trim() } else { '' }
     $nl = Num $local
     if (-not $nl) { Falla 'No se reconoce la version instalada; descarga el rar a mano / Unknown installed version; reinstall manually from GitHub.' 2 }
     if (Get-Process -Name 'vodka', 'game_scarlett_master' -ErrorAction SilentlyContinue) {
@@ -248,7 +248,7 @@ try {
     if (Get-Process -Name 'vodka', 'game_scarlett_master' -ErrorAction SilentlyContinue) {
         Falla 'Cierra el juego antes de actualizar / Close the game before updating.' 1
     }
-    $ahora = Num ((Get-Content -LiteralPath $verFile -Raw).Trim())
+    $ahora = Num (([string](Get-Content -LiteralPath $verFile -Raw)).Trim())
     if (-not $ahora -or (Compara $ahora $nl) -ne 0) { Falla 'La version instalada ha cambiado; vuelve a ejecutar / Installed version changed; run again.' 1 }
     Instala $pkg $tag $nombre ([IO.File]::ReadAllText($sigFile)) $Mods
     Write-Host ''; Write-Host "Actualizado a / Updated to $tag."
