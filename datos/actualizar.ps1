@@ -9,18 +9,21 @@ $PubMod  = 'ya6KclagVqfSSNvJRYv5mANLzs/3tUTbMWLiVE36uUpQyc0IB9s/ZOmtkK5FPAAgfFNE
 $PubExp  = 'AQAB'
 $MaxPkg  = 100MB
 $MaxSig  = 4KB
+$MaxApi  = 2MB
 $Files   = @('actualizar.cmd', 'actualizar.ps1', 'config.ini', 'en.txt', 'es.txt', 'estilo.ini', 'huellas.bin', 'version.txt')
 $Keep    = @('config.ini', 'estilo.ini')
-$TagRx   = '\Av([0-9]{1,4})\.([0-9]{1,4})\.([0-9]{1,4})(?:-([0-9A-Za-z.]{1,20}))?\z'
+# SemVer 2.0 estricto (sin metadatos +build). Numeros limitados para no desbordar.
+$Id      = '(?:0|[1-9][0-9]{0,8}|[0-9]*[A-Za-z-][0-9A-Za-z-]*)'
+$TagRx   = "\Av(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})(?:-($Id(?:\.$Id)*))?\z"
 
 class Fallo : Exception { [int]$Code; Fallo([string]$m, [int]$c) : base($m) { $this.Code = $c } }
 function Falla([string]$m, [int]$c = 3) { throw [Fallo]::new($m, $c) }
 
-# --- Versiones (SemVer: 0.1.3-beta < 0.1.3 < 0.1.4-beta) -------------------------------
-function Num([string]$t) {
-    if ($null -eq $t -or $t -cnotmatch $TagRx) { return $null }
-    $pre = if ($Matches[4]) { $Matches[4] } else { '' }
-    return [pscustomobject]@{ V = [version]"$([int]$Matches[1]).$([int]$Matches[2]).$([int]$Matches[3])"; Pre = $pre }
+# --- Versiones (0.1.3-beta < 0.1.3-beta.2 < 0.1.3 < 0.1.4-beta) ---------------------------
+function Num($t) {
+    if ($t -isnot [string] -or $t.Length -gt 48 -or $t -cnotmatch $TagRx) { return $null }
+    $pre = if ($Matches.Count -gt 4 -and $Matches[4]) { [string]$Matches[4] } else { '' }
+    return [pscustomobject]@{ V = [version]"$($Matches[1]).$($Matches[2]).$($Matches[3])"; Pre = $pre }
 }
 function Compara($a, $b) {
     $c = $a.V.CompareTo($b.V); if ($c -ne 0) { return [math]::Sign($c) }
@@ -55,19 +58,29 @@ function Test-Firma([IO.Stream]$Datos, [string]$Tag, [string]$Nombre, [string]$F
     } catch { return $false }
 }
 
-function Sin-Enlace([string]$Ruta) {
-    if ((Test-Path -LiteralPath $Ruta) -and ((Get-Item -LiteralPath $Ruta -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
-        Falla "Ruta con enlace, no se toca / Link found: $Ruta"
-    }
+# Un destino solo puede ser: inexistente, o un fichero normal sin enlaces (ni simbolicos ni duros).
+function Destino-Ok([string]$Ruta) {
+    if (-not (Test-Path -LiteralPath $Ruta)) { return }
+    $it = Get-Item -LiteralPath $Ruta -Force
+    if ($it.PSIsContainer -or ($it.Attributes -band [IO.FileAttributes]::ReparsePoint)) { Falla "Destino no valido / Invalid target: $Ruta" }
+    $n = & "$env:SystemRoot\System32\fsutil.exe" hardlink list $Ruta 2>$null
+    if ($LASTEXITCODE -ne 0 -or @($n).Count -ne 1) { Falla "Destino con enlaces, no se toca / Hard-linked target: $Ruta" }
+}
+function Carpeta-Ok([string]$Ruta) {
+    $it = Get-Item -LiteralPath $Ruta -Force
+    if (-not $it.PSIsContainer -or ($it.Attributes -band [IO.FileAttributes]::ReparsePoint)) { Falla "Carpeta no valida / Invalid folder: $Ruta" }
 }
 
-# Descarga con tope de tamano durante la propia descarga.
+# Descarga con tope de tamano durante la propia descarga; solo https y sin salir de GitHub.
 function Baja([string]$Uri, [string]$Out, [long]$Max) {
     $req = [Net.HttpWebRequest]::Create($Uri)
-    $req.UserAgent = 'radio-subs-updater'; $req.AllowAutoRedirect = $true; $req.Timeout = 60000
+    $req.UserAgent = 'radio-subs-updater'; $req.AllowAutoRedirect = $true; $req.MaximumAutomaticRedirections = 5; $req.Timeout = 60000
     $res = $req.GetResponse()
     try {
-        if ($res.ResponseUri.Scheme -ne 'https') { Falla 'Descarga no segura / Insecure download.' }
+        $h = $res.ResponseUri.Host
+        if ($res.ResponseUri.Scheme -cne 'https' -or -not ($h -ceq 'github.com' -or $h -ceq 'api.github.com' -or $h.EndsWith('.githubusercontent.com'))) {
+            Falla 'Descarga no segura / Insecure download.'
+        }
         $in = $res.GetResponseStream(); $fs = [IO.File]::Open($Out, 'CreateNew', 'Write', 'None')
         try {
             $buf = New-Object byte[] 65536; $tot = 0L
@@ -93,19 +106,19 @@ function Instala([string]$Pkg, [string]$Tag, [string]$Nombre, [string]$Firma, [s
         if ($LASTEXITCODE -ne 0) { Falla 'No se pudo descomprimir / Could not extract.' }
     } finally { $fs.Dispose() }
 
-    # Inventario exacto: ni mas ni menos.
+    # Inventario exacto, con tipos: una carpeta radio-subs y ficheros normales, ni mas ni menos.
     $esperado = @('LEEME - README.txt', 'radio-subs', 'radio-subs.asi') + ($Files | ForEach-Object { "radio-subs/$_" }) | Sort-Object
     $real = @(Get-ChildItem -LiteralPath $out -Recurse -Force | ForEach-Object {
-        if ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) { Falla "Enlace en el paquete / Link in package: $($_.Name)" }
-        $_.FullName.Substring($out.Length + 1).Replace('\', '/') }) | Sort-Object
+        $rel = $_.FullName.Substring($out.Length + 1).Replace('\', '/')
+        if ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) { Falla "Enlace en el paquete / Link in package: $rel" }
+        if ($_.PSIsContainer -ne ($rel -ceq 'radio-subs')) { Falla "Tipo inesperado / Unexpected type: $rel" }
+        $rel }) | Sort-Object
     if (Compare-Object $esperado $real -CaseSensitive) { Falla 'Contenido inesperado / Unexpected package content.' }
     if ((Get-Content -LiteralPath "$out\radio-subs\version.txt" -Raw).Trim() -cne $Tag) { Falla 'version.txt no coincide / version mismatch.' }
 
-    # Destinos: ninguno puede ser un enlace.
-    foreach ($r in @($Mods, $here, (Join-Path $Mods 'radio-subs.asi'), (Join-Path $Mods 'LEEME - README.txt'))) { Sin-Enlace $r }
-    foreach ($f in $Files) { Sin-Enlace (Join-Path $here $f) }
-
-    # Plan de copia (version.txt va al final, aparte).
+    # Destinos.
+    Carpeta-Ok $Mods
+    if (Test-Path -LiteralPath $here) { Carpeta-Ok $here } else { New-Item -ItemType Directory -Path $here | Out-Null }
     $plan = @(@{ S = "$out\radio-subs.asi"; D = (Join-Path $Mods 'radio-subs.asi') },
               @{ S = "$out\LEEME - README.txt"; D = (Join-Path $Mods 'LEEME - README.txt') })
     foreach ($f in $Files) {
@@ -113,25 +126,35 @@ function Instala([string]$Pkg, [string]$Tag, [string]$Nombre, [string]$Firma, [s
         if ($f -eq 'version.txt' -or ($Keep -contains $f -and (Test-Path -LiteralPath $d))) { continue }
         $plan += @{ S = "$out\radio-subs\$f"; D = $d }
     }
-    New-Item -ItemType Directory -Force -Path $here | Out-Null
-    $bak = Join-Path $work 'copia'; New-Item -ItemType Directory -Path $bak | Out-Null
-    $hecho = @()
+    $plan += @{ S = "$out\radio-subs\version.txt"; D = (Join-Path $here 'version.txt') }   # siempre la ultima
+    foreach ($p in $plan) { Destino-Ok $p.D }
+
+    # 1) Copiar todo junto a su destino como .rs-new (sin tocar nada aun).
+    $id = [guid]::NewGuid().ToString('N').Substring(0, 8)
+    foreach ($p in $plan) { $p.N = "$($p.D).rs-new-$id"; $p.B = "$($p.D).rs-bak-$id"; $p.Movido = $false; $p.Puesto = $false }
     try {
-        $i = 0
+        foreach ($p in $plan) { [IO.File]::Copy($p.S, $p.N, $false) }
+        # 2) Sustituir por renombrado: el fichero viejo se aparta (nunca se sobrescribe) y el nuevo ocupa su sitio.
         foreach ($p in $plan) {
-            $b = Join-Path $bak ($i++).ToString()
-            if (Test-Path -LiteralPath $p.D) { Copy-Item -LiteralPath $p.D -Destination $b }
-            $hecho += @{ D = $p.D; B = $b }
-            Copy-Item -Force -LiteralPath $p.S -Destination $p.D
+            if (Test-Path -LiteralPath $p.D) { [IO.File]::Move($p.D, $p.B); $p.Movido = $true }
+            [IO.File]::Move($p.N, $p.D); $p.Puesto = $true
         }
-        Copy-Item -Force -LiteralPath "$out\radio-subs\version.txt" -Destination (Join-Path $here 'version.txt')
     } catch {
-        foreach ($h in $hecho) {
-            if (Test-Path -LiteralPath $h.B) { Copy-Item -Force -LiteralPath $h.B -Destination $h.D -ErrorAction SilentlyContinue }
-            else { Remove-Item -Force -LiteralPath $h.D -ErrorAction SilentlyContinue }
+        $err = $_.Exception.Message; $mal = @()
+        [array]::Reverse($plan)
+        foreach ($p in $plan) {
+            try {
+                if ($p.Puesto) { [IO.File]::Delete($p.D) }
+                if ($p.Movido) { [IO.File]::Move($p.B, $p.D) }
+                if (Test-Path -LiteralPath $p.N) { [IO.File]::Delete($p.N) }
+            } catch { $mal += $p.D }
         }
-        Falla "Error al instalar; se ha dejado todo como estaba / Install failed, rolled back: $($_.Exception.Message)"
+        if ($mal.Count) {
+            Falla "Error al instalar y no se pudo restaurar todo; copias en *.rs-bak-$id / Install failed, partial restore: $($mal -join ', ') ($err)"
+        }
+        Falla "Error al instalar; se ha dejado todo como estaba / Install failed, rolled back: $err"
     }
+    foreach ($p in $plan) { if ($p.Movido) { try { [IO.File]::Delete($p.B) } catch { } } }
 }
 
 # Permite cargar las funciones sin ejecutar nada (tests).
@@ -140,8 +163,11 @@ if ($MyInvocation.InvocationName -eq '.') { return }
 $code = 0
 $tmp = $null
 try {
-    if ((Split-Path -Leaf $PSScriptRoot) -cne 'radio-subs') { Falla 'Este actualizador tiene que estar en mods\radio-subs.' }
     $Mods = Split-Path -Parent $PSScriptRoot
+    if ((Split-Path -Leaf $PSScriptRoot) -cne 'radio-subs' -or (Split-Path -Leaf $Mods) -ne 'mods') {
+        Falla 'Este actualizador tiene que estar en mods\radio-subs.'
+    }
+    Carpeta-Ok $Mods; Carpeta-Ok $PSScriptRoot
     $verFile = Join-Path $PSScriptRoot 'version.txt'
     $local = if (Test-Path -LiteralPath $verFile -PathType Leaf) { (Get-Content -LiteralPath $verFile -Raw).Trim() } else { '' }
     $nl = Num $local
@@ -152,39 +178,43 @@ try {
     Write-Host "radio-subs: version instalada / installed: $local"
 
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-    try {
-        $rels = Invoke-RestMethod -UseBasicParsing -Headers @{ 'User-Agent' = 'radio-subs-updater' } `
-            -Uri "https://api.github.com/repos/$Repo/releases?per_page=30"
-    } catch { Falla "No se pudo consultar GitHub / Could not reach GitHub: $($_.Exception.Message)" 2 }
+    $tmp = Join-Path $env:LOCALAPPDATA ('Temp\radio-subs-' + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $tmp | Out-Null
 
-    # La mayor version valida publicada (no la primera de la lista).
+    # La mayor version valida publicada, recorriendo todas las paginas.
     $mejor = $null; $nm = $null
-    foreach ($r in @($rels)) {
-        if ($r.draft -isnot [bool] -or $r.draft -or $r.tag_name -isnot [string]) { continue }
-        $n = Num $r.tag_name
-        if ($n -and (-not $nm -or (Compara $n $nm) -gt 0)) { $mejor = $r; $nm = $n }
+    for ($page = 1; $page -le 10; $page++) {
+        $j = Join-Path $tmp "rel$page.json"
+        try { Baja "https://api.github.com/repos/$Repo/releases?per_page=100&page=$page" $j $MaxApi }
+        catch [Fallo] { throw } catch { Falla "No se pudo consultar GitHub / Could not reach GitHub: $($_.Exception.Message)" 2 }
+        # En PowerShell 5.1 ConvertFrom-Json devuelve la lista entera como un solo objeto: se desenrolla aqui.
+        $json = ConvertFrom-Json ([IO.File]::ReadAllText($j))
+        $rels = @($json | ForEach-Object { $_ })
+        foreach ($r in $rels) {
+            $props = $r.PSObject.Properties.Name
+            if ($props -notcontains 'draft' -or $props -notcontains 'tag_name' -or $props -notcontains 'assets') { continue }
+            if ($r.draft -isnot [bool] -or $r.draft -or $r.tag_name -isnot [string]) { continue }
+            $n = Num $r.tag_name
+            if ($n -and (-not $nm -or (Compara $n $nm) -gt 0)) { $mejor = $r; $nm = $n }
+        }
+        if ($rels.Count -lt 100) { break }
     }
     if (-not $mejor) { Falla 'No hay versiones publicadas / No releases found.' 2 }
-    $tag = $mejor.tag_name
+    $tag = [string]$mejor.tag_name
     Write-Host "radio-subs: ultima version / latest: $tag"
     if ((Compara $nm $nl) -le 0) { Write-Host ''; Write-Host 'Ya tienes la ultima version / Already up to date.'; exit 0 }
 
     $nombre = 'radio-subs-' + $tag.Substring(1) + '.rar'
-    $asset = @($mejor.assets | Where-Object { $_.name -is [string] -and $_.name -ceq $nombre })
-    $sigA  = @($mejor.assets | Where-Object { $_.name -is [string] -and $_.name -ceq "$nombre.sig" })
-    if ($asset.Count -ne 1) { Falla 'La version no trae paquete / Release has no package.' 2 }
-    if ($sigA.Count -ne 1) { Falla 'La version no esta firmada; no se instala / Release is not signed; aborting.' }
+    $names = @(@($mejor.assets) | Where-Object { $null -ne $_ -and $_.PSObject.Properties.Name -contains 'name' -and $_.name -is [string] } | ForEach-Object { $_.name })
+    if (@($names | Where-Object { $_ -ceq $nombre }).Count -ne 1) { Falla 'La version no trae paquete / Release has no package.' 2 }
+    if (@($names | Where-Object { $_ -ceq "$nombre.sig" }).Count -ne 1) { Falla 'La version no esta firmada; no se instala / Release is not signed; aborting.' }
+    # Las URLs se construyen aqui; no se usa ninguna que venga de la API.
     $base = "https://github.com/$Repo/releases/download/$tag/"
-    if ($asset[0].browser_download_url -cne "$base$nombre" -or $sigA[0].browser_download_url -cne "$base$nombre.sig") {
-        Falla 'Enlace de descarga sospechoso / Suspicious URL.'
-    }
 
-    $tmp = Join-Path $env:LOCALAPPDATA ('Temp\radio-subs-' + [guid]::NewGuid().ToString('N'))
-    New-Item -ItemType Directory -Path $tmp | Out-Null
     $pkg = Join-Path $tmp $nombre; $sigFile = Join-Path $tmp 'firma.sig'
     Write-Host "Descargando / Downloading $nombre..."
-    Baja $sigA[0].browser_download_url $sigFile $MaxSig
-    Baja $asset[0].browser_download_url $pkg $MaxPkg
+    Baja "$base$nombre.sig" $sigFile $MaxSig
+    Baja "$base$nombre" $pkg $MaxPkg
     Instala $pkg $tag $nombre ([IO.File]::ReadAllText($sigFile)) $Mods
     Write-Host ''; Write-Host "Actualizado a / Updated to $tag."
 } catch [Fallo] {
