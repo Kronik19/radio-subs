@@ -478,7 +478,8 @@ fn display(source: Source, mut probe: Option<Probe>) {
         let (active, muted) = if player_gate_enabled() {
             let radio = crate::radio_player::player();
             let seated = !matches!(crate::vehicle::seat(), crate::vehicle::Seat::None);
-            let muted = audible_station(radio, seated).is_none();
+            gate.set_headphones(!seated && crate::radio_player::no_vehicle());
+            let muted = audible_station(radio, seated || gate.headphones).is_none();
             (gate.pick_for_display(radio, seated, &all, now, &mut caption), muted)
         } else {
             (latest(all.into_iter(), now), false)
@@ -649,10 +650,11 @@ fn diff_player_radio(prev: &mut Option<Vec<u32>>, at: &mut Instant, now: Instant
     *prev = Some(words);
 }
 
-fn audible_station(radio: Option<(u64, bool)>, seated: bool) -> Option<u64> {
+/// `listening`: seated in a vehicle, or on foot with the headphones radio.
+fn audible_station(radio: Option<(u64, bool)>, listening: bool) -> Option<u64> {
     // Missing player state is not evidence that a world stream is ours.
     let (tuned, on) = radio?;
-    (seated && on && tuned != 0).then_some(tuned)
+    (listening && on && tuned != 0).then_some(tuned)
 }
 
 struct SeatDrop {
@@ -690,6 +692,9 @@ pub(super) struct PlayerGate {
     paused_playing: Option<(u64, Sync)>,
     // The title can also lose the seat without ever raising the pause byte.
     seat_drop: Option<SeatDrop>,
+    /// On foot and the radio manager has no vehicle: the radio, if on, is the
+    /// headphones. Putting them on is a tune by the player (unlike getting in).
+    pub(super) headphones: bool,
 }
 
 /// A bank first seen this long before the anchor still counts (fingerprints
@@ -719,7 +724,7 @@ impl PlayerGate {
         self.first_seen.retain(|_, e| now.saturating_duration_since(e.1) <= IDLE * 2);
         let got_in = seated && !self.seated;
         self.seated = seated;
-        let Some(tuned) = audible_station(radio, seated) else {
+        let Some(tuned) = audible_station(radio, seated || (self.headphones && !seated)) else {
             if let (Some(station), Some(bank)) = (self.station, self.locked) {
                 self.remembered = Some((station, bank));
             }
@@ -849,6 +854,10 @@ impl PlayerGate {
                 self.seat_drop = None;
             }
         }
+    }
+
+    pub(super) fn set_headphones(&mut self, on: bool) {
+        self.headphones = on;
     }
 
     pub(super) fn pause(&mut self, now: Instant) {

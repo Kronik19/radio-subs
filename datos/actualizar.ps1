@@ -119,10 +119,13 @@ function Instala([string]$Pkg, [string]$Tag, [string]$Nombre, [string]$Firma, [s
     # Destinos.
     Carpeta-Ok $Mods
     if (Test-Path -LiteralPath $here) { Carpeta-Ok $here } else { New-Item -ItemType Directory -Path $here | Out-Null }
-    $plan = @(@{ S = "$out\radio-subs.asi"; D = (Join-Path $Mods 'radio-subs.asi') },
-              @{ S = "$out\LEEME - README.txt"; D = (Join-Path $Mods 'LEEME - README.txt') })
+    # El LEEME va dentro de radio-subs\: el de mods\ puede ser de otro mod y no se toca.
+    $plan = @(@{ S = (Join-Path $out 'radio-subs.asi'); D = (Join-Path $Mods 'radio-subs.asi') },
+    #
+              @{ S = "$out\LEEME - README.txt"; D = (Join-Path $here 'LEEME - README.txt') })
     foreach ($f in $Files) {
         $d = Join-Path $here $f
+        Destino-Ok $d   # tambien los que se conservan (un config.ini que sea carpeta no vale)
         if ($f -eq 'version.txt' -or ($Keep -contains $f -and (Test-Path -LiteralPath $d))) { continue }
         $plan += @{ S = "$out\radio-subs\$f"; D = $d }
     }
@@ -154,7 +157,23 @@ function Instala([string]$Pkg, [string]$Tag, [string]$Nombre, [string]$Firma, [s
         }
         Falla "Error al instalar; se ha dejado todo como estaba / Install failed, rolled back: $err"
     }
-    foreach ($p in $plan) { if ($p.Movido) { try { [IO.File]::Delete($p.B) } catch { } } }
+    $quedan = @()
+    foreach ($p in $plan) {
+        if ($p.Movido) {
+            try { [IO.File]::SetAttributes($p.B, 'Normal'); [IO.File]::Delete($p.B) } catch { $quedan += $p.B }
+        }
+    }
+    if ($quedan.Count) { Write-Host "Aviso: no se pudo borrar la copia anterior de / Could not remove old copy: $($quedan -join ', ')" }
+}
+
+# Restos de una actualizacion interrumpida: se avisa, nunca se borran solos.
+function Avisa-Restos([string]$Mods) {
+    $r = @(Get-ChildItem -LiteralPath $Mods -Recurse -Depth 1 -Force -File -ErrorAction SilentlyContinue |
+           Where-Object { $_.Name -cmatch '\.rs-(new|bak)-[0-9a-f]{8}\z' })
+    if ($r.Count) {
+        Write-Host 'Aviso: hay restos de una actualizacion interrumpida (*.rs-bak-* son copias de tus ficheros anteriores):'
+        $r | ForEach-Object { Write-Host "  $($_.FullName)" }
+    }
 }
 
 # Permite cargar las funciones sin ejecutar nada (tests).
@@ -162,7 +181,12 @@ if ($MyInvocation.InvocationName -eq '.') { return }
 
 $code = 0
 $tmp = $null
+$mutex = $null
 try {
+    # Una sola actualizacion a la vez en este PC.
+    $mutex = New-Object Threading.Mutex($false, 'Local\radio-subs-actualizar')
+    try { $libre = $mutex.WaitOne(0) } catch [Threading.AbandonedMutexException] { $libre = $true }
+    if (-not $libre) { $mutex = $null; Falla 'Ya hay otra actualizacion en marcha / Another update is running.' 1 }
     $Mods = Split-Path -Parent $PSScriptRoot
     if ((Split-Path -Leaf $PSScriptRoot) -cne 'radio-subs' -or (Split-Path -Leaf $Mods) -ne 'mods') {
         Falla 'Este actualizador tiene que estar en mods\radio-subs.'
@@ -176,6 +200,7 @@ try {
         Falla 'Cierra el juego antes de actualizar / Close the game before updating.' 1
     }
     Write-Host "radio-subs: version instalada / installed: $local"
+    Avisa-Restos $Mods
 
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     $tmp = Join-Path $env:LOCALAPPDATA ('Temp\radio-subs-' + [guid]::NewGuid().ToString('N'))
@@ -189,15 +214,18 @@ try {
         catch [Fallo] { throw } catch { Falla "No se pudo consultar GitHub / Could not reach GitHub: $($_.Exception.Message)" 2 }
         # En PowerShell 5.1 ConvertFrom-Json devuelve la lista entera como un solo objeto: se desenrolla aqui.
         $json = ConvertFrom-Json ([IO.File]::ReadAllText($j))
+        if ($json -isnot [array]) { Falla 'Respuesta de GitHub no valida / Invalid GitHub response.' 2 }
         $rels = @($json | ForEach-Object { $_ })
         foreach ($r in $rels) {
-            $props = $r.PSObject.Properties.Name
+            if ($r -isnot [pscustomobject]) { continue }
+            $props = @($r.PSObject.Properties | ForEach-Object { $_.Name })
             if ($props -notcontains 'draft' -or $props -notcontains 'tag_name' -or $props -notcontains 'assets') { continue }
             if ($r.draft -isnot [bool] -or $r.draft -or $r.tag_name -isnot [string]) { continue }
             $n = Num $r.tag_name
             if ($n -and (-not $nm -or (Compara $n $nm) -gt 0)) { $mejor = $r; $nm = $n }
         }
         if ($rels.Count -lt 100) { break }
+        if ($page -eq 10) { Falla 'Demasiadas versiones; consulta incompleta / Too many releases; incomplete query.' 2 }
     }
     if (-not $mejor) { Falla 'No hay versiones publicadas / No releases found.' 2 }
     $tag = [string]$mejor.tag_name
@@ -205,7 +233,8 @@ try {
     if ((Compara $nm $nl) -le 0) { Write-Host ''; Write-Host 'Ya tienes la ultima version / Already up to date.'; exit 0 }
 
     $nombre = 'radio-subs-' + $tag.Substring(1) + '.rar'
-    $names = @(@($mejor.assets) | Where-Object { $null -ne $_ -and $_.PSObject.Properties.Name -contains 'name' -and $_.name -is [string] } | ForEach-Object { $_.name })
+    if ($mejor.assets -isnot [array]) { Falla 'La version no trae paquete / Release has no package.' 2 }
+    $names = @(@($mejor.assets) | Where-Object { $_ -is [pscustomobject] -and @($_.PSObject.Properties | ForEach-Object { $_.Name }) -contains 'name' -and $_.name -is [string] } | ForEach-Object { $_.name })
     if (@($names | Where-Object { $_ -ceq $nombre }).Count -ne 1) { Falla 'La version no trae paquete / Release has no package.' 2 }
     if (@($names | Where-Object { $_ -ceq "$nombre.sig" }).Count -ne 1) { Falla 'La version no esta firmada; no se instala / Release is not signed; aborting.' }
     # Las URLs se construyen aqui; no se usa ninguna que venga de la API.
@@ -215,6 +244,12 @@ try {
     Write-Host "Descargando / Downloading $nombre..."
     Baja "$base$nombre.sig" $sigFile $MaxSig
     Baja "$base$nombre" $pkg $MaxPkg
+    # Revalidar justo antes de tocar nada.
+    if (Get-Process -Name 'vodka', 'game_scarlett_master' -ErrorAction SilentlyContinue) {
+        Falla 'Cierra el juego antes de actualizar / Close the game before updating.' 1
+    }
+    $ahora = Num ((Get-Content -LiteralPath $verFile -Raw).Trim())
+    if (-not $ahora -or (Compara $ahora $nl) -ne 0) { Falla 'La version instalada ha cambiado; vuelve a ejecutar / Installed version changed; run again.' 1 }
     Instala $pkg $tag $nombre ([IO.File]::ReadAllText($sigFile)) $Mods
     Write-Host ''; Write-Host "Actualizado a / Updated to $tag."
 } catch [Fallo] {
@@ -223,5 +258,6 @@ try {
     Write-Host ''; Write-Host "Error: $($_.Exception.Message) (no se ha instalado nada / nothing installed)"; $code = 3
 } finally {
     if ($tmp) { Remove-Item -Recurse -Force -LiteralPath $tmp -ErrorAction SilentlyContinue }
+    if ($mutex) { try { $mutex.ReleaseMutex() } catch { }; $mutex.Dispose() }
 }
 exit $code

@@ -230,6 +230,24 @@ pub fn player() -> Option<(u64, bool)> {
     }
 }
 
+/// The manager has no vehicle nor emitter: the radio, if on, plays through the
+/// player's headphones on foot (observed in game: headphones on set `on=1` and
+/// a tuned station with `vehicle=0 emitter=0`; taking them off cleared both;
+/// leaving a car cleared the station while `vehicle` was still set).
+pub fn no_vehicle() -> bool {
+    let base = BASE.load(Ordering::Acquire);
+    if base == 0 {
+        return false;
+    }
+    // SAFETY: as in `state`.
+    unsafe {
+        let mgr = ((base + RADIO_MGR) as *const u64).read_unaligned();
+        ptr_ok(mgr)
+            && ((mgr + MGR_VEHICLE) as *const u64).read_unaligned() == 0
+            && ((mgr + MGR_EMITTER) as *const u64).read_unaligned() == 0
+    }
+}
+
 /// Diagnostic capture, off unless `RADIO_SUBS_DUMP=<file>` is set,: appends raw memory of the radio
 /// manager, the tuned station object and the objects it points to, next to
 /// the bank/packet the APU is really decoding, to find the playback position

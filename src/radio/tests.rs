@@ -402,6 +402,37 @@ fn player_gate_hides_on_foot_and_retunes() {
     assert_eq!(got.map(|x| x.bank), Some(1242));
 }
 
+/// Seen in game (20-dic): on foot, headphones on -> `on=1` + station with no
+/// vehicle; a retune changed the station; taking them off cleared it.
+#[test]
+fn player_gate_follows_headphones_on_foot() {
+    let t0 = Instant::now();
+    let s = |ms: u64| t0 + Duration::from_millis(ms);
+    let mut gate = live::PlayerGate::default();
+    gate.set_headphones(true);
+    assert!(gate.pick(Some((0, false)), false, &[bank(462, s(0))], s(0)).is_none());
+    // Putting them on is the player's tune: its podcast is followed at once.
+    let got = gate.pick(Some((0xa000, true)), false, &[bank(462, s(100)), bank(1236, s(400))], s(400));
+    assert_eq!(got.map(|x| x.bank), Some(1236));
+    // Retune on the headphones.
+    assert!(gate.pick(Some((0xb000, true)), false, &[bank(1236, s(5_000))], s(5_000)).is_none());
+    let got = gate.pick(Some((0xb000, true)), false, &[bank(1236, s(5_400)), bank(1242, s(5_400))], s(5_400));
+    assert_eq!(got.map(|x| x.bank), Some(1242));
+    // Off: the manager drops the station.
+    assert!(gate.pick(Some((0, false)), false, &[bank(1242, s(6_000))], s(6_000)).is_none());
+}
+
+/// Without headphones (a vehicle in the manager), on foot never shows.
+#[test]
+fn player_gate_on_foot_without_headphones_stays_hidden() {
+    let t0 = Instant::now();
+    let s = |ms: u64| t0 + Duration::from_millis(ms);
+    let mut gate = live::PlayerGate::default();
+    gate.set_headphones(false);
+    assert!(gate.pick(Some((0xa000, true)), false, &[bank(1236, s(100))], s(100)).is_none());
+    assert!(gate.pick(Some((0xa000, true)), false, &[bank(1236, s(20_000))], s(20_000)).is_none());
+}
+
 /// Seen in game: getting in sets "on" and a station at once while the car
 /// is silent; only a tune made while seated starts captions.
 #[test]
