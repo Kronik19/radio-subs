@@ -495,6 +495,27 @@ fn car_then_headphones_on_the_same_podcast_resumes_it() {
     assert_eq!(got.map(|b| b.bank), Some(1238));
 }
 
+/// Seen in game 21-dic: resuming 1238 at packet 4100 (82.0 s) fell inside the
+/// cue 81.23-86.35 s and was skipped as a "tail"; the player changed podcast.
+#[test]
+fn resuming_a_remembered_podcast_shows_the_sentence_under_way() {
+    let index = Index::read(&b"V\t2\nB\t1238\t0\t500\nC\t1238\t81230\t86350\t\tfrase\n"[..]).unwrap();
+    let t0 = Instant::now();
+    let s = |ms: u64| t0 + Duration::from_millis(ms);
+    let x = 0xa000_u64;
+    let p = |ms, pos| Sync { bank: 1238, packet: pos, last: s(ms) };
+    let mut gate = live::PlayerGate::default();
+    let mut d = live::Display::default();
+    gate.set_headphones(true);
+    gate.pick_for_display(Some((0, false)), false, &[], s(0), &mut d);
+    assert!(gate.pick_for_display(Some((x, true)), false, &[p(300, 3800)], s(300), &mut d).is_some());
+    assert!(gate.pick_for_display(Some((0, false)), false, &[], s(1_000), &mut d).is_none());
+    d.mute();
+    let active = gate.pick_for_display(Some((x, true)), false, &[p(20_000, 4100)], s(20_000), &mut d);
+    let shown = d.update(&index, active, s(20_000));
+    assert_eq!(shown.and_then(|(c, _, _)| c).map(|c| c.text.as_str()), Some("frase"));
+}
+
 /// Without headphones (a vehicle in the manager), on foot never shows.
 #[test]
 fn player_gate_on_foot_without_headphones_stays_hidden() {

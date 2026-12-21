@@ -702,6 +702,7 @@ pub(super) struct PlayerGate {
     /// forgets what the other one was following.
     last_source: Option<Fuente>,
     observed: bool,
+    resume_cue: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -797,6 +798,9 @@ impl PlayerGate {
                 .filter(|(station, _)| *station == tuned)
                 .map(|(_, bank)| bank);
             self.on_demand = self.locked.is_some();
+            // Back on a remembered podcast: show the sentence under way at once
+            // instead of skipping its tail like a fresh tune-in.
+            self.resume_cue = self.locked.is_some();
         }
         if let Some(bank) = self.locked {
             if let Some(s) = fresh.iter().filter(|s| s.bank == bank).max_by_key(|s| s.last) {
@@ -877,6 +881,10 @@ impl PlayerGate {
             self.paused_playing = None;
         }
         let (station, packet) = self.station.zip(active)?;
+        if std::mem::take(&mut self.resume_cue) && self.locked == Some(packet.bank) {
+            caption.last = Some(packet);
+            caption.joined = None;
+        }
         if self.paused_playing.is_some_and(|(_, previous)| {
             packet.bank == previous.bank && self.resumed_at.is_some_and(|t| packet.last < t)
         }) || self.seat_drop.as_ref().is_some_and(|drop| {
