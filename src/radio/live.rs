@@ -703,6 +703,7 @@ pub(super) struct PlayerGate {
     last_source: Option<Fuente>,
     observed: bool,
     resume_cue: bool,
+    last_packet: std::collections::HashMap<u32, u32>,
     /// Just switched from the car to the headphones.
     from_car: bool,
 }
@@ -714,7 +715,11 @@ enum Fuente {
 }
 
 /// How long after sitting down the first tune still counts as the car's own.
-const GOT_IN_WINDOW: Duration = Duration::from_secs(2);
+/// Observed in game: automatic on 61-65 ms after the seat; a player turning the
+/// radio on took 1.6 s and was wrongly treated as automatic with 2 s.
+const GOT_IN_WINDOW: Duration = Duration::from_millis(500);
+/// ~1 s of packets: a bank back below this after being past it restarted.
+const RESTART_PACKETS: u32 = 50;
 
 /// A bank first seen this long before the anchor still counts (fingerprints
 /// land on 1 packet in 10, and the poll is 1 frame late at most).
@@ -735,12 +740,28 @@ impl PlayerGate {
             .filter(|s| is_podcast(s.bank) && now.saturating_duration_since(s.last) <= IDLE)
             .collect();
         for s in &fresh {
+            // The decoder starting the bank again from (near) the beginning is a
+            // new playback, e.g. the same podcast picked on the headphones right
+            // after the car's stopped (observed in game: 1242 stayed "first seen"
+            // in the car and was only recovered 15 s later).
+            let restarted = self
+                .last_packet
+                .get(&s.bank)
+                .is_some_and(|&p| s.packet + RESTART_PACKETS < p && s.packet < RESTART_PACKETS);
+            self.last_packet.insert(s.bank, s.packet);
             self.first_seen
                 .entry(s.bank)
-                .and_modify(|e| e.1 = now)
+                .and_modify(|e| {
+                    if restarted {
+                        e.0 = now;
+                    }
+                    e.1 = now;
+                })
                 .or_insert((now, now));
         }
         self.first_seen.retain(|_, e| now.saturating_duration_since(e.1) <= IDLE * 2);
+        let seen = &self.first_seen;
+        self.last_packet.retain(|bank, _| seen.contains_key(bank));
         // The very first poll is not "getting in": the game may load seated.
         if seated && !self.seated && self.observed {
             self.pending_got_in = Some(now);

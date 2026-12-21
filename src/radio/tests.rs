@@ -520,6 +520,40 @@ fn resuming_a_remembered_podcast_shows_the_sentence_under_way() {
     assert_eq!(shown.and_then(|(c, _, _)| c).map(|c| c.text.as_str()), Some("frase"));
 }
 
+/// Seen in game 21-dic 11:06: seat 17.51, station set 17.58 with on=0, the
+/// player turned it on at 19.14 and skipped to another episode: followed.
+#[test]
+fn radio_turned_on_by_the_player_after_getting_in_is_followed() {
+    let t0 = Instant::now();
+    let s = |ms: u64| t0 + Duration::from_millis(ms);
+    let st = 0xa000_u64;
+    let mut gate = live::PlayerGate::default();
+    let mut d = live::Display::default();
+    gate.pick_for_display(Some((0, false)), false, &[], s(0), &mut d);
+    gate.pick_for_display(Some((0, false)), true, &[], s(17_510), &mut d);
+    gate.pick_for_display(Some((st, false)), true, &[], s(17_580), &mut d);
+    let got = gate.pick_for_display(Some((st, true)), true, &[bank(1238, s(19_270))], s(19_270), &mut d);
+    assert_eq!(got.map(|b| b.bank), Some(1238));
+}
+
+/// Seen in game 21-dic 11:06: 1242 played in the car, then the same podcast
+/// was picked on the headphones and restarted from packet 0: follow at once.
+#[test]
+fn a_bank_restarting_from_zero_counts_as_new() {
+    let t0 = Instant::now();
+    let s = |ms: u64| t0 + Duration::from_millis(ms);
+    let p = |ms, pos| Sync { bank: 1242, packet: pos, last: s(ms) };
+    let mut gate = live::PlayerGate::default();
+    gate.set_headphones(true);
+    assert!(gate.pick(Some((0, false)), false, &[p(0, 900)], s(0)).is_none());
+    for ms in (500..6_000).step_by(500) {
+        gate.pick(Some((0, false)), false, &[p(ms, 900 + ms as u32 / 20)], s(ms));
+    }
+    assert!(gate.pick(Some((0xb000, true)), false, &[p(6_000, 1200)], s(6_000)).is_none());
+    let got = gate.pick(Some((0xb000, true)), false, &[p(6_400, 0)], s(6_400));
+    assert_eq!(got.map(|b| b.bank), Some(1242));
+}
+
 /// Without headphones (a vehicle in the manager), on foot never shows.
 #[test]
 fn player_gate_on_foot_without_headphones_stays_hidden() {
