@@ -474,6 +474,27 @@ fn car_to_headphones_follows_the_new_podcast() {
     assert_eq!(followed.map(|(b, _)| b), Some(1242));
 }
 
+/// Seen in game 21-dic: podcast X in the car, get out, same X on the
+/// headphones: its bank keeps decoding, so it must be resumed, not searched.
+#[test]
+fn car_then_headphones_on_the_same_podcast_resumes_it() {
+    let t0 = Instant::now();
+    let s = |ms: u64| t0 + Duration::from_millis(ms);
+    let x = 0xa000_u64;
+    let mut gate = live::PlayerGate::default();
+    let mut display = live::Display::default();
+    gate.pick_for_display(Some((0, false)), true, &[], s(0), &mut display);
+    gate.pick_for_display(Some((0, false)), true, &[], s(5_000), &mut display);
+    let got = gate.pick_for_display(Some((x, true)), true, &[bank(1238, s(5_300))], s(5_300), &mut display);
+    assert_eq!(got.map(|b| b.bank), Some(1238));
+    // Out: radio off, bank 1238 keeps decoding in the background.
+    assert!(gate.pick_for_display(Some((0, false)), false, &[bank(1238, s(7_000))], s(7_000), &mut display).is_none());
+    gate.set_headphones(true);
+    assert!(gate.pick_for_display(Some((0x9000, true)), false, &[bank(1238, s(9_000))], s(9_000), &mut display).is_none());
+    let got = gate.pick_for_display(Some((x, true)), false, &[bank(1238, s(11_000)), bank(1242, s(11_000))], s(11_000), &mut display);
+    assert_eq!(got.map(|b| b.bank), Some(1238));
+}
+
 /// Without headphones (a vehicle in the manager), on foot never shows.
 #[test]
 fn player_gate_on_foot_without_headphones_stays_hidden() {

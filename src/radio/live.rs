@@ -756,8 +756,16 @@ impl PlayerGate {
         if let Some(src) = source
             && self.last_source.is_some_and(|last| last != src)
         {
-            // Car <-> headphones: nothing followed on the other one carries over.
-            self.remembered = None;
+            // Car -> headphones is the player's choice: the same station keeps
+            // its podcast (it never stopped decoding, so no new bank would
+            // appear near the anchor). Headphones -> car may be the car's own
+            // automatic tune: nothing carries over.
+            let keep = src == Fuente::Headphones;
+            if keep && let (Some(station), Some(bank)) = (self.station, self.locked) {
+                self.remembered = Some((station, bank));
+            } else if !keep {
+                self.remembered = None;
+            }
             self.station = None;
             self.locked = None;
             self.seat_drop = None;
