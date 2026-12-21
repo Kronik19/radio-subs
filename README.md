@@ -21,7 +21,7 @@ Incluye los podcasts y las llamadas de oyentes. **Próximamente:** intentaremos 
 
 ## Actualizar
 
-Con el juego cerrado, doble clic en `mods\radio-subs\actualizar.cmd`. Desde la 0.1.3 solo instala versiones **firmadas por el autor** (RSA-3072; la clave pública va dentro del propio actualizador), nunca baja de versión y, si algo falla a mitad, deja los ficheros como estaban (si no pudiera restaurar alguno, te dice cuál y guarda la copia). Conserva `config.ini`, `estilo.ini` y `translate.txt`. Si vienes de la 0.1.2 o anterior, el actualizador viejo no comprueba firmas: para ir sobre seguro, baja esta versión a mano una vez desde Releases.
+Con el juego cerrado, doble clic en `mods\radio-subs\actualizar.cmd`. Desde la 0.1.3 solo instala versiones **firmadas por el autor** (RSA-3072; la clave pública va dentro del propio actualizador), nunca baja de versión y, si algo falla a mitad, deja los ficheros como estaban (si no pudiera restaurar alguno, te dice cuál y guarda la copia). Conserva `config.ini`, `estilo.ini` y `translate.txt`. Desde la 0.1.1 o la 0.1.2 puedes usar el actualizador normal; a partir de esta versión, todas las actualizaciones van firmadas.
 
 Problema conocido (beta): al cambiar de podcast muy rápido, los subtítulos pueden tardar unos segundos en volver.
 
@@ -46,7 +46,7 @@ Mod no oficial, sin relación con Rockstar Games ni Take-Two. Los textos de `dat
 
 Subtitles for GTA VI radio podcasts on VODKA, as a standalone `.asi` mod. It changes neither VODKA nor the game.
 
-**Install:** download the `.rar` from Releases, extract it to a separate folder and copy `radio-subs.asi` and the `radio-subs` folder into VODKA's `mods` folder (keep your own `config.ini`/`estilo.ini` if updating), enable `radio-subs` in the launcher's **Mods** tab, and play a podcast on a car radio or on the headphones. **Important:** the game's **Subtitles** option must be set to **On**; with "Missions only" or "Off" radio captions are hidden. **Update:** with the game closed, double-click `mods\radio-subs\actualizar.cmd`; since 0.1.3 it only installs releases signed by the author (RSA-3072), never downgrades and, if something fails halfway, puts the previous files back (it tells you if it cannot). Coming from 0.1.2 or older, download this release by hand once. **Uninstall:** delete `radio-subs.asi` and the `radio-subs` folder.
+**Install:** download the `.rar` from Releases, extract it to a separate folder and copy `radio-subs.asi` and the `radio-subs` folder into VODKA's `mods` folder (keep your own `config.ini`/`estilo.ini` if updating), enable `radio-subs` in the launcher's **Mods** tab, and play a podcast on a car radio or on the headphones. **Important:** the game's **Subtitles** option must be set to **On**; with "Missions only" or "Off" radio captions are hidden. **Update:** with the game closed, double-click `mods\radio-subs\actualizar.cmd`; since 0.1.3 it only installs releases signed by the author (RSA-3072), never downgrades and, if something fails halfway, puts the previous files back (it tells you if it cannot). From 0.1.1 or 0.1.2 the normal updater works; from this release on, every update is signed. **Uninstall:** delete `radio-subs.asi` and the `radio-subs` folder.
 
 Requires VODKA 0.7.5+ and GTA VI 1.0.2.1. Language in `radio-subs\config.ini` (`idioma=en`); to translate, copy `es.txt` to `translate.txt` and translate the last column. Covers podcasts including listener calls. **Coming next:** we will try to subtitle DJ talk between songs.
 
