@@ -242,9 +242,9 @@ pub fn no_vehicle() -> bool {
     // SAFETY: as in `state`.
     unsafe {
         let mgr = ((base + RADIO_MGR) as *const u64).read_unaligned();
-        ptr_ok(mgr)
-            && ((mgr + MGR_VEHICLE) as *const u64).read_unaligned() == 0
-            && ((mgr + MGR_EMITTER) as *const u64).read_unaligned() == 0
+        // Only the emitter: after leaving a car `+0xF98` keeps the old vehicle
+        // while the headphones play (observed in game 21-dic, emitter=0).
+        ptr_ok(mgr) && ((mgr + MGR_EMITTER) as *const u64).read_unaligned() == 0
     }
 }
 
