@@ -703,6 +703,8 @@ pub(super) struct PlayerGate {
     last_source: Option<Fuente>,
     observed: bool,
     resume_cue: bool,
+    /// Just switched from the car to the headphones.
+    from_car: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -762,6 +764,7 @@ impl PlayerGate {
             // appear near the anchor). Headphones -> car may be the car's own
             // automatic tune: nothing carries over.
             let keep = src == Fuente::Headphones;
+            self.from_car = keep;
             if keep && let (Some(station), Some(bank)) = (self.station, self.locked) {
                 self.remembered = Some((station, bank));
             } else if !keep {
@@ -800,7 +803,11 @@ impl PlayerGate {
             self.on_demand = self.locked.is_some();
             // Back on a remembered podcast: show the sentence under way at once
             // instead of skipping its tail like a fresh tune-in.
-            self.resume_cue = self.locked.is_some();
+            // (the player may pass through other stations first)
+            self.resume_cue = self.locked.is_some() && self.from_car;
+            if self.locked.is_some() {
+                self.from_car = false;
+            }
         }
         if let Some(bank) = self.locked {
             if let Some(s) = fresh.iter().filter(|s| s.bank == bank).max_by_key(|s| s.last) {

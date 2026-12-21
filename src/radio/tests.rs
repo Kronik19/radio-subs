@@ -506,11 +506,15 @@ fn resuming_a_remembered_podcast_shows_the_sentence_under_way() {
     let p = |ms, pos| Sync { bank: 1238, packet: pos, last: s(ms) };
     let mut gate = live::PlayerGate::default();
     let mut d = live::Display::default();
-    gate.set_headphones(true);
-    gate.pick_for_display(Some((0, false)), false, &[], s(0), &mut d);
-    assert!(gate.pick_for_display(Some((x, true)), false, &[p(300, 3800)], s(300), &mut d).is_some());
+    // In the car (as in the log: seat, then the player's tune).
+    gate.pick_for_display(Some((0, false)), true, &[], s(0), &mut d);
+    gate.pick_for_display(Some((0, false)), true, &[], s(100), &mut d);
+    assert!(gate.pick_for_display(Some((x, true)), true, &[p(300, 3800)], s(300), &mut d).is_some());
+    // Out with the radio on; it drops; headphones on another station, then x.
     assert!(gate.pick_for_display(Some((0, false)), false, &[], s(1_000), &mut d).is_none());
     d.mute();
+    gate.set_headphones(true);
+    assert!(gate.pick_for_display(Some((0x9000, true)), false, &[], s(5_000), &mut d).is_none());
     let active = gate.pick_for_display(Some((x, true)), false, &[p(20_000, 4100)], s(20_000), &mut d);
     let shown = d.update(&index, active, s(20_000));
     assert_eq!(shown.and_then(|(c, _, _)| c).map(|c| c.text.as_str()), Some("frase"));
