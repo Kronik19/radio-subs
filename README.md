@@ -29,8 +29,8 @@ Problema conocido (beta): al cambiar de podcast muy rápido, los subtítulos pue
 
 | Archivo | SHA-256 | VirusTotal |
 |---|---|---|
-| `radio-subs-0.1.3-beta.rar` | `4bd377b7ccad99a6d936fe1f2359e08f0d54c1001d66f26d6f74ed9856001e2c` | [ver](https://www.virustotal.com/gui/file/4bd377b7ccad99a6d936fe1f2359e08f0d54c1001d66f26d6f74ed9856001e2c) |
-| `radio-subs.asi` | `651836830640a3e4e5819342b58d27375cd704d09073de3d9d2c3ea76066dd26` | [ver](https://www.virustotal.com/gui/file/651836830640a3e4e5819342b58d27375cd704d09073de3d9d2c3ea76066dd26) |
+| `radio-subs-0.1.3-beta.rar` | `d93582264ccc3cf4c5e1ae822c48c375ff79fa4f5d630281c4e654e87c0d244a` | [ver](https://www.virustotal.com/gui/file/d93582264ccc3cf4c5e1ae822c48c375ff79fa4f5d630281c4e654e87c0d244a) |
+| `radio-subs.asi` | `3514820fad679aab722abe0dc510bc04f450e1e7d0054165b5fec9e693d6398b` | [ver](https://www.virustotal.com/gui/file/3514820fad679aab722abe0dc510bc04f450e1e7d0054165b5fec9e693d6398b) |
 
 La versión anterior del `.asi` la marcaba solo Cynet, por su análisis automático (falso positivo, ya reportado). Como cualquier mod `.asi`, se engancha a una función del juego, en este caso para leer el audio de la radio. Sin red, sin descargas, sin nada persistente. El código está aquí: puedes compilarlo tú.
 
