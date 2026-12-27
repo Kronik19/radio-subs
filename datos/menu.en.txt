@@ -1,0 +1,78 @@
+Follow game settings
+Subtitle size
+Background opacity
+Speaker name
+Podcast subtitles
+When the game speaks
+Police subtitles
+When the game speaks
+Subtitle language
+Minimum duration
+Outline
+Shadow
+Move subtitle
+Reset position
+Close menu
+RADIO-SUBS
+Radio subtitles
+↑↓ Select · ←→ Adjust · Enter Apply
+Controller: D-pad · A Confirm · B Back
+Drag the preview or move it with the arrow keys.
+Enter / A Done · Esc / B Back
+Could not save this setting.
+Could not load the language file.
+On
+Off
+Game
+Pending
+This is a sample subtitle.
+AUTO · Original
+Esc / B Close
+Move aside
+Hide
+Nothing
+Subtitles
+Podcast
+Police
+Appearance
+Position
+Menu
+Automatic
+Español
+English
+PREVIEW
+Speaker
+Mod settings · saved as you change
+Menu language
+Pick which subtitles use the game's style.
+Shows who is speaking before each line.
+Switches subtitle language between ES and EN.
+Shortest time a line stays on screen.
+Turns podcast subtitles on or off.
+What podcast subtitles do while the game speaks.
+Turns police subtitles on or off.
+What police subtitles do while the game speaks.
+Text height as a percentage of the screen.
+How much the subtitle background covers.
+Thickness of the dark edge around the text.
+Strength of the soft shadow behind the text.
+Pick where subtitles appear on screen.
+Puts subtitles back in their default position.
+Language of this menu, not of the subtitles.
+Saves and closes the menu; Esc also exits.
+All
+Podcast only
+Police only
+None
+Text height for podcast subtitles.
+Background opacity for podcast subtitles.
+Outline of podcast subtitles.
+Shadow of podcast subtitles.
+Move podcast subtitles around the screen.
+Puts podcast subtitles back in place.
+Text height for police subtitles.
+Background opacity for police subtitles.
+Outline of police subtitles.
+Shadow of police subtitles.
+Move police subtitles around the screen.
+Puts police subtitles back in place.

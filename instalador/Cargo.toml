@@ -1,0 +1,21 @@
+[package]
+name = "radio-subs-instalador"
+version = "0.2.0-beta"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+description = "Instalador/actualizador de radio-subs (sin dependencias de runtime)"
+
+[lib]
+name = "radio_subs_instalador"
+path = "src/lib.rs"
+
+[[bin]]
+name = "radio-subs-instalador"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = "s"
+lto = true
+panic = "abort"
+strip = true

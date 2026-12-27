@@ -3,10 +3,38 @@
 use std::collections::HashMap;
 use std::io::{self, BufRead};
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 mod live;
 pub(crate) use live::{Streams, start};
+
+/// The podcast display loop is the single reader of the title's native
+/// subtitle queue and subtitle options; it publishes the raw state here so
+/// the police overlay never reads that memory again. Each overlay applies
+/// its own `ceder_nativos_*` toggle to this same signal.
+static NATIVE_ACTIVE: AtomicBool = AtomicBool::new(false);
+static SUBTITLES_OFF: AtomicBool = AtomicBool::new(false);
+
+pub(crate) fn publish_native_state(native_active: bool, subtitles_off: bool) {
+    NATIVE_ACTIVE.store(native_active, Ordering::Relaxed);
+    SUBTITLES_OFF.store(subtitles_off, Ordering::Relaxed);
+}
+
+pub(crate) fn native_subtitle_active() -> bool {
+    NATIVE_ACTIVE.load(Ordering::Relaxed)
+}
+
+pub(crate) fn game_subtitles_off() -> bool {
+    SUBTITLES_OFF.load(Ordering::Relaxed)
+}
+
+/// Whether an overlay with its own `ceder_nativos_*` toggle must yield now:
+/// the game's Subtitles option off always hides ours; a native subtitle only
+/// hides ours when that overlay's toggle is on.
+pub(crate) fn yields_to_native(enabled: bool, native_active: bool, game_off: bool) -> bool {
+    game_off || (enabled && native_active)
+}
 
 const PACKET_MS: u64 = 20;
 const SAMPLE_PERIOD: u32 = 10;
@@ -314,7 +342,7 @@ impl Index {
     }
 }
 
-fn fnv1a64(packet: &[u8]) -> u64 {
+pub(crate) fn fnv1a64(packet: &[u8]) -> u64 {
     packet.iter().fold(0xcbf2_9ce4_8422_2325, |h, &b| {
         (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3)
     })

@@ -1,0 +1,18 @@
+[package]
+name = "radio-subs-vise-proxy"
+version = "0.2.0-beta"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+description = "Minimal VISE plugin proxy for radio-subs (no dependencies)"
+
+[lib]
+name = "radio_subs_vise_proxy"
+crate-type = ["cdylib"]
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

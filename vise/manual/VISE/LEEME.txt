@@ -1,0 +1,50 @@
+radio-subs - via VISE (pagina de ajustes ui_kit)
+-----------------------------------------------
+Requisitos: VISE 0.6 o posterior (con su carpeta scripts/lib/ui_kit*).
+Copia en la raiz de VODKA (junto a vodka.exe):
+  mods/radio-subs.asi y mods/radio-subs/       (nucleo)
+  plugins/radio-subs-vise.asi                  (proxy minimo de VISE)
+  scripts/radio_subs_settings.luau
+  scripts/lib/ui_kit*.luau y ui_kit_atlas.png  (solo si tu VISE no los trae)
+En el juego: F10 (o LB+RB) -> pestana Mods -> Subtitulos de radio; o F6
+(o LB+cruceta izquierda) -> pantalla tipo pausa -> Subtitulos de radio.
+En config.ini: menus=f4,vise_kit (o auto para activar lo detectado).
+
+Aviso de licencia / License notice
+----------------------------------
+Los ficheros scripts/lib/ui_kit*.luau y ui_kit_atlas.png proceden de VISE
+(https://github.com/letilav0/VISE), Copyright (c) 2026 letilav0, y se
+distribuyen bajo licencia MIT:
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+The ui_kit files taken from VISE are MIT-licensed; radio-subs itself is
+GPL-3.0-or-later.
+
+radio-subs - VISE route (ui_kit settings page)
+----------------------------------------------
+Requires VISE 0.6+ (with its scripts/lib/ui_kit* files).
+Copy into VODKA's root (next to vodka.exe):
+  mods/radio-subs.asi and mods/radio-subs/     (core)
+  plugins/radio-subs-vise.asi                  (minimal VISE proxy)
+  scripts/radio_subs_settings.luau
+  scripts/lib/ui_kit*.luau and ui_kit_atlas.png (only if your VISE lacks them)
+In game: F10 (or LB+RB) -> Mods tab -> Radio subtitles; or F6 (or LB+D-pad
+left) -> pause-style screen -> Radio subtitles.
+In config.ini: menus=f4,vise_kit (or auto to enable what is detected).

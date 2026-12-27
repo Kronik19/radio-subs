@@ -841,6 +841,29 @@ fn player_gate_waits_for_the_podcast_after_a_pause() {
 }
 
 #[test]
+fn yield_combinations_gate_native_subtitles() {
+    // Shared by podcast (YIELD_PODCAST) and police (YIELD_POLICE):
+    // game Subtitles option off always hides; a native subtitle only hides
+    // when that overlay's own toggle is on.
+    for (enabled, active, game_off, expected) in [
+        (true, true, false, true),
+        (true, false, false, false),
+        (false, true, false, false),
+        (false, false, false, false),
+        (true, true, true, true),
+        (true, false, true, true),
+        (false, true, true, true),
+        (false, false, true, true),
+    ] {
+        assert_eq!(
+            super::yields_to_native(enabled, active, game_off),
+            expected,
+            "enabled={enabled} active={active} game_off={game_off}"
+        );
+    }
+}
+
+#[test]
 fn native_subtitle_edges_hide_then_restore() {
     use live::{NativeEdge, NativeYield};
     let mut y = NativeYield::default();

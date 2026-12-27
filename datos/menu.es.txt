@@ -1,0 +1,78 @@
+Anclar al juego
+Tamaño de subtítulo
+Opacidad del fondo
+Nombre del hablante
+Subtítulos de pódcast
+Cuando hable el juego
+Subtítulos de policía
+Cuando hable el juego
+Idioma de subtítulos
+Duración mínima
+Contorno
+Sombra
+Mover subtítulo
+Restablecer posición
+Cerrar menú
+RADIO-SUBS
+Subtítulos de radio
+↑↓ Elegir · ←→ Cambiar · Intro Aplicar
+Mando: cruceta · A Confirmar · B Volver
+Arrastra la muestra o muévela con las flechas.
+Intro / A Listo · Esc / B Volver
+No se pudo guardar el ajuste.
+No se pudo cargar el archivo del idioma.
+Sí
+No
+Juego
+Pendiente
+Este es un subtítulo de ejemplo.
+AUTO · Original
+Esc / B Cerrar
+Apartarse
+Ocultar
+Nada
+Subtítulos
+Pódcast
+Policía
+Apariencia
+Posición
+Menú
+Automático
+Español
+English
+VISTA PREVIA
+Locutor
+Ajustes del mod · se guardan al cambiar
+Idioma del menú
+Elige qué subtítulos usan el estilo del juego.
+Muestra quién habla delante de cada frase.
+Cambia el idioma de los subtítulos entre ES y EN.
+Tiempo mínimo que una frase sigue en pantalla.
+Activa o desactiva los subtítulos de pódcast.
+Qué hacer con los subtítulos del pódcast si habla el juego.
+Activa o desactiva los subtítulos de policía.
+Qué hacer con los subtítulos de policía si habla el juego.
+Altura del texto en % de la pantalla.
+Cuánto tapa el fondo de los subtítulos.
+Grosor del borde oscuro que separa el texto.
+Fuerza de la sombra suave tras el texto.
+Elige dónde se ven los subtítulos en pantalla.
+Devuelve los subtítulos a su posición inicial.
+Idioma de este panel, no el de los subtítulos.
+Guarda y cierra el menú; Esc también sale.
+Todos
+Solo pódcast
+Solo policía
+Ninguno
+Altura del texto de los subtítulos de pódcast.
+Opacidad del fondo de los subtítulos de pódcast.
+Contorno de los subtítulos de pódcast.
+Sombra de los subtítulos de pódcast.
+Mueve los subtítulos de pódcast por la pantalla.
+Devuelve los subtítulos de pódcast a su sitio.
+Altura del texto de los subtítulos de policía.
+Opacidad del fondo de los subtítulos de policía.
+Contorno de los subtítulos de policía.
+Sombra de los subtítulos de policía.
+Mueve los subtítulos de policía por la pantalla.
+Devuelve los subtítulos de policía a su sitio.

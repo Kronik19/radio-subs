@@ -197,10 +197,17 @@ pub fn run() {
     tracing::info!("radio-subs: juego en {base:#x}, slot juego+{:#x} = {original:#x}", title.slot);
     crate::radio_player::install(base);
     crate::vehicle::install(base);
-    if !crate::radio::start() {
+    crate::input_guard::install(base);
+    let menu = crate::module_path().and_then(|path| path.parent().map(|p| p.join("radio-subs")))
+        .map(crate::overlay::prepare);
+    let podcasts = crate::radio::start();
+    let police = crate::police_diag::start();
+    if !podcasts && !police {
         tracing::warn!("radio-subs: sin datos de subtítulos; no engancho nada");
         return;
     }
+    // Select the specialised pass-through once, not on the audio thread.
+    let replacement: Enqueue = if police { enqueue::<true> } else { enqueue::<false> };
     ORIGINAL.store(original, Ordering::Release);
     *CONNECTIONS.lock().unwrap_or_else(|e| e.into_inner()) = Some(HashMap::new());
     let mut old = PAGE_PROTECTION_FLAGS(0);
@@ -211,14 +218,16 @@ pub fn run() {
             return;
         }
         let swapped = std::sync::atomic::AtomicUsize::from_ptr(slot as *mut usize)
-            .compare_exchange(original, enqueue as *const () as usize, Ordering::AcqRel, Ordering::Acquire);
+            .compare_exchange(original, replacement as usize, Ordering::AcqRel, Ordering::Acquire);
         let _ = VirtualProtect(slot as *const _, 8, old, &mut old);
         match swapped {
             Ok(_) => tracing::info!("radio-subs: enganchado ({original:#x} -> paso intermedio)"),
             Err(now) => tracing::warn!("radio-subs: el slot cambió a {now:#x} mientras enganchaba; desactivado"),
         }
     }
-    crate::overlay::run();
+    if (podcasts || police) && let Some((store, settings)) = menu {
+        crate::overlay::run(store, settings);
+    }
 }
 
 fn streams(handle: usize) -> Option<Arc<Streams>> {
@@ -233,13 +242,13 @@ fn streams(handle: usize) -> Option<Arc<Streams>> {
 }
 
 /// The pass-through: reads the command, never changes it, always forwards.
-unsafe extern "system" fn enqueue(handle: usize, command: *const CommandId, total: *mut u32) -> i32 {
+unsafe extern "system" fn enqueue<const POLICE: bool>(handle: usize, command: *const CommandId, total: *mut u32) -> i32 {
     if handle != 0 && !command.is_null() {
         let _ = std::panic::catch_unwind(|| {
             // SAFETY: every command starts with an id; the title owns the memory.
             let id = unsafe { command.read_unaligned() };
             let stream = id.stream as usize;
-            if stream >= STREAMS {
+            if !POLICE && stream >= STREAMS {
                 return;
             }
             match id.kind {
@@ -247,16 +256,25 @@ unsafe extern "system" fn enqueue(handle: usize, command: *const CommandId, tota
                     // SAFETY: a process command is this struct.
                     let cmd = unsafe { command.cast::<Process>().read_unaligned() };
                     let (input, len) = (cmd.input, cmd.input_length as usize);
-                    if !input.is_null() && (1..=0x1_0000).contains(&len)
-                        && let Some(s) = streams(handle)
-                    {
-                        // SAFETY: the title's packet, live until the command completes.
-                        let packet = unsafe { std::slice::from_raw_parts(input, len) };
-                        s.packet(&cmd, packet);
+                    if !input.is_null() && (1..=0x1_0000).contains(&len) {
+                        if POLICE {
+                            // SAFETY: the title's packet, live until the command completes.
+                            crate::police_diag::packet(handle, &cmd, unsafe { std::slice::from_raw_parts(input, len) });
+                        }
+                        if stream < STREAMS && let Some(s) = streams(handle) {
+                            // SAFETY: the title's packet, live until the command completes.
+                            let packet = unsafe { std::slice::from_raw_parts(input, len) };
+                            s.packet(&cmd, packet);
+                        }
+                    } else if POLICE {
+                        crate::police_diag::reset(handle, id);
                     }
                 }
                 apu::ACTIVATE | apu::DEACTIVATE | apu::RESET => {
-                    if let Some(s) = streams(handle) {
+                    if POLICE {
+                        crate::police_diag::reset(handle, id);
+                    }
+                    if stream < STREAMS && let Some(s) = streams(handle) {
                         s.reset(stream);
                     }
                 }

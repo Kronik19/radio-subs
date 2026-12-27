@@ -1,5 +1,7 @@
 //! Radio captions use a proportional antialiased font, not the debug grid.
 use super::Picture;
+use crate::menu::{Settings, rgb};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering::Relaxed};
 use std::{
     path::{Path, PathBuf},
     sync::OnceLock,
@@ -16,6 +18,7 @@ use windows::{
 pub(crate) struct Text {
     pub speaker: String,
     pub body: String,
+    pub game_names: bool,
 }
 
 struct Style {
@@ -104,12 +107,12 @@ impl Style {
                 "tamano_pct" => style.size = percent(0.5, 10.0).unwrap_or(style.size),
                 "margen_inferior_pct" => style.bottom = percent(0.0, 40.0).unwrap_or(style.bottom),
                 "ancho_max_pct" => style.width = percent(10.0, 100.0).unwrap_or(style.width),
-                "color_texto" => style.text = super::parse_hex_rgb(value).unwrap_or(style.text),
+                "color_texto" => style.text = rgb(value).unwrap_or(style.text),
                 "color_hablante" => {
-                    style.speaker = super::parse_hex_rgb(value).unwrap_or(style.speaker)
+                    style.speaker = rgb(value).unwrap_or(style.speaker)
                 }
                 "colores_hablantes" => {
-                    style.palette = value.split(',').filter_map(super::parse_hex_rgb).collect()
+                    style.palette = value.split(',').filter_map(rgb).collect()
                 }
                 "contorno_pct" => style.outline = percent(0.0, 1.0).unwrap_or(style.outline),
                 "sombra_pct" => style.shadow = percent(0.0, 1.0).unwrap_or(style.shadow),
@@ -138,17 +141,22 @@ static STYLE: OnceLock<Style> = OnceLock::new();
 
 /// The game's subtitle background option (0 none, 1 transparent, 2 solid);
 /// 255 = unknown, the style file decides.
-static GAME_BOX: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(255);
+static GAME_BOX: AtomicU8 = AtomicU8::new(255);
 
 /// The game's subtitle size (1 small, 2 medium, 3 large); 0 = unknown.
-static GAME_SIZE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+static GAME_SIZE: AtomicU8 = AtomicU8::new(0);
+static GAME_NAMES: AtomicBool = AtomicBool::new(true);
 
-pub(crate) fn set_game_size(value: u8) {
-    GAME_SIZE.store(value, std::sync::atomic::Ordering::Relaxed);
-}
+pub(crate) fn set_game_size(value: u8) -> bool { GAME_SIZE.swap(value, Relaxed) != value }
+pub(crate) fn set_game_background(value: u8) -> bool { GAME_BOX.swap(value, Relaxed) != value }
+pub(crate) fn set_game_names(value: bool) -> bool { GAME_NAMES.swap(value, Relaxed) != value }
+pub(crate) fn game_names() -> bool { GAME_NAMES.load(Relaxed) }
+pub(crate) fn game_size() -> u8 { GAME_SIZE.load(Relaxed) }
+pub(crate) fn game_background() -> u8 { GAME_BOX.load(Relaxed) }
 
-pub(crate) fn set_game_background(value: u8) {
-    GAME_BOX.store(value, std::sync::atomic::Ordering::Relaxed);
+pub(crate) fn style_values() -> [f32; 4] {
+    let st = STYLE.get_or_init(Style::default);
+    [st.size, if st.background { st.background_alpha.into() } else { 0.0 }, st.outline, st.shadow]
 }
 
 pub(crate) fn configure(path: &Path) {
@@ -343,34 +351,80 @@ fn speaker_color(st: &Style, speaker: &str) -> [u8; 3] {
     st.palette[slot % n]
 }
 
-pub(crate) fn raster(text: &Text, [width, height]: [u32; 2]) -> Option<(Picture, u32)> {
+/// Speaker names are stored upper-case (they key colours and roles); the game
+/// shows them capitalised per word ("Lugareño", "Policía"), so match that on
+/// screen. Each word and each hyphenated part starts with a capital.
+pub(crate) fn display_name(name: &str) -> String {
+    let mut out = String::with_capacity(name.len());
+    let mut start = true;
+    for c in name.chars() {
+        if c.is_alphabetic() {
+            if start {
+                out.extend(c.to_uppercase());
+            } else {
+                out.extend(c.to_lowercase());
+            }
+            start = false;
+        } else {
+            out.push(c);
+            start = c.is_whitespace() || c == '-';
+        }
+    }
+    out
+}
+
+fn speaker_role(speaker: &str) -> Option<usize> {
+    let speaker = speaker.trim();
+    ["LOCUTOR", "OYENTE", "SENADORA", "SIENNA", "CENTRALITA"].iter()
+        .position(|role| speaker.eq_ignore_ascii_case(role))
+        .or_else(|| speaker.eq_ignore_ascii_case("POLICÍA").then_some(4))
+        .or_else(|| speaker.eq_ignore_ascii_case("POLICIA").then_some(4))
+}
+
+pub(crate) fn raster_with(text: &Text, size: [u32; 2], settings: Settings, preview: bool) -> Option<(Picture, u32)> {
+    raster_channel(text, size, settings, preview, crate::menu::Channel::Podcast)
+}
+
+pub(crate) fn raster_channel(
+    text: &Text,
+    [width, height]: [u32; 2],
+    settings: Settings,
+    preview: bool,
+    channel: crate::menu::Channel,
+) -> Option<(Picture, u32)> {
     let st = STYLE.get_or_init(Style::default);
-    let voice = speaker_color(st, &text.speaker);
-    let box_alpha = match GAME_BOX.load(std::sync::atomic::Ordering::Relaxed) {
-        0 => 0,
-        1 => st.box_transparent,
-        2 => st.box_solid,
-        _ if st.background => st.background_alpha,
-        _ => 0,
-    };
+    let show_name = settings.name_visible(text.game_names);
+    let speaker = if show_name { text.speaker.as_str() } else { "" };
+    let role = speaker_role(speaker);
+    // Manual per-role colours are an opt-in config switch (hidden from the
+    // menu); by default every voice takes colours from the palette like the
+    // game, including Centralita.
+    let manual = role
+        .filter(|_| settings.manual_colors)
+        .and_then(|i| settings.colors[i]);
+    let voice = manual.unwrap_or_else(|| {
+        if preview {
+            // Preview must not consume or reorder the rolling palette of live voices.
+            role.and_then(|i| st.palette.get(i)).copied().unwrap_or(st.speaker)
+        } else {
+            speaker_color(st, speaker)
+        }
+    });
+    let legacy_alpha = if st.background { st.background_alpha } else { 0 };
+    let (size, box_alpha) = settings.appearance_for(channel, GAME_SIZE.load(Relaxed), GAME_BOX.load(Relaxed), st.size, legacy_alpha,
+        [st.box_transparent, st.box_solid]);
     let pixels = |pct: f32| (height as f32 * pct / 100.0).round() as i32;
-    let size = match GAME_SIZE.load(std::sync::atomic::Ordering::Relaxed) {
-        1 => 2.8,
-        2 => 3.4,
-        3 => 4.2,
-        _ => st.size,
-    };
     let px = pixels(size).clamp(8, 320);
     let baseline_margin = pixels(st.bottom) as u32;
-    let stroke = pixels(st.outline).clamp(0, 8);
-    let shadow = pixels(st.shadow).clamp(0, 24);
+    let stroke = pixels(settings.channel_outline(channel).unwrap_or(st.outline)).clamp(0, 8);
+    let shadow = pixels(settings.channel_shadow(channel).unwrap_or(st.shadow)).clamp(0, 24);
     let pad = (stroke + shadow + 2).max(px / 5);
     let max_width = ((width as f32 * st.width / 100.0).round() as i32 - 2 * pad).min(8192);
     if max_width < px || baseline_margin >= height {
         return None;
     }
     let normalize = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ");
-    let speaker = normalize(&text.speaker);
+    let speaker = display_name(&normalize(speaker));
     let prefix = if speaker.is_empty() {
         String::new()
     } else {
@@ -512,7 +566,7 @@ pub(crate) fn raster(text: &Text, [width, height]: [u32; 2]) -> Option<(Picture,
         let h = batches.len() as i32 * step + pad * 2;
         let below_baseline = pad + step - metrics.tmAscent;
         let inset = baseline_margin.saturating_sub(below_baseline as u32);
-        if w as u32 > width || h as u32 + inset > height {
+        if w as u32 > width || h as u32 > height || (settings.position.is_none() && h as u32 + inset > height) {
             return None;
         }
         let info = BITMAPINFO {
@@ -600,6 +654,17 @@ mod tests {
     use super::*;
 
     #[test]
+    fn speaker_names_are_capitalised_like_the_game() {
+        assert_eq!(display_name("CENTRALITA"), "Centralita");
+        assert_eq!(display_name("LUGAREÑO"), "Lugareño");
+        assert_eq!(display_name("POLICÍA"), "Policía");
+        assert_eq!(display_name("ÁMBER"), "Ámber");
+        assert_eq!(display_name("LOCUTORA INVITADA"), "Locutora Invitada");
+        assert_eq!(display_name("JEAN-LUC"), "Jean-Luc");
+        assert_eq!(display_name(""), "");
+    }
+
+    #[test]
     fn proportional_wrap_counts_the_name_and_caps_lines() {
         let text: Vec<_> = "AMBER: one two three four".encode_utf16().collect();
         let rows = lines(&text, 2, 10, |units| units.len() as i32);
@@ -612,12 +677,13 @@ mod tests {
 
     #[test]
     fn gdi_draws_antialiased_white_and_accent_with_transparent_background() {
-        let (p, _) = raster(
+        let (p, _) = raster_with(
             &Text {
                 speaker: "ÁMBER".into(),
                 body: "¿Qué tal, señor?".into(),
+                game_names: true,
             },
-            [1920, 1080],
+            [1920, 1080], Settings::default(), false,
         )
         .unwrap();
         let alpha = p.alpha.unwrap();

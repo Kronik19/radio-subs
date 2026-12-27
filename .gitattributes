@@ -1,0 +1,4 @@
+# cmd.exe resumes at an exact byte offset after self-replacement.
+datos/actualizar.cmd -text whitespace=cr-at-eol
+# The signed updater template already stores CRLF in Git.
+datos/actualizar.ps1 -text whitespace=cr-at-eol

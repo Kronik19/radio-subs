@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Arc, LazyLock, Mutex, OnceLock, Weak};
 
-use crate::overlay;
+use crate::{menu, overlay};
 
 use crate::radio_player::dump::{self, Probe};
 use crate::apu::Process;
@@ -260,15 +260,14 @@ impl Source {
                             return Err(invalid("ceder_nativos duplicado"));
                         }
                         yield_native = Some(match value.to_ascii_lowercase().as_str() {
-                            "1" | "si" | "sí" | "on" | "true" => true,
+                            "1" | "si" | "sí" | "on" | "true" | "apartar" | "apartarse" => true,
                             "0" | "no" | "off" | "false" => false,
                             _ => return Err(invalid("ceder_nativos debe ser 1 o 0")),
                         });
                         continue;
                     }
-                    if key.trim() != "idioma" || language.is_some() {
-                        return Err(invalid("clave desconocida o idioma duplicado"));
-                    }
+                    if key.trim() != "idioma" { continue; }
+                    if language.is_some() { return Err(invalid("idioma duplicado")); }
                     if value.is_empty()
                         || value.len() > 32
                         || !value
@@ -369,7 +368,6 @@ fn display(source: Source, mut probe: Option<Probe>) {
                 .language
                 .as_deref()
                 .unwrap_or("no declarado (índice monolítico)");
-            overlay::configure_subtitles(&path.with_file_name("estilo.ini"));
             tracing::info!(
                 "radio-subs: activo v{MOD_VERSION} sobre VODKA {vodka}, idioma {lang}, {} bancos, {cues} cues, {} huellas",
                 data.banks.len(),
@@ -400,13 +398,23 @@ fn display(source: Source, mut probe: Option<Probe>) {
         }
     }
     let index = INDEX.get().expect("subtitle worker published its index");
+    let mut language_seen = 0;
+    let mut translated = None;
+    let mut podcasts_seen = menu::PODCASTS.load(Relaxed);
     let mut caption = Display::default();
     let mut was_paused = false;
     let mut native = NativeYield::default();
     let mut prefs_seen = None;
     let mut raw_seen = String::new();
     let yield_native = source.yield_native;
-    tracing::info!(yield_native, "radio-subs: ceder ante subtítulos nativos");
+    let yield_podcast_mode = menu::YieldMode::load(&menu::YIELD_PODCAST);
+    let yield_police_mode = menu::YieldMode::load(&menu::YIELD_POLICE);
+    tracing::info!(
+        yield_podcast = ?yield_podcast_mode,
+        yield_police = ?yield_police_mode,
+        legacy = yield_native,
+        "radio-subs: cesión ante subtítulos nativos"
+    );
     let mut sync_logged = false;
     let mut player_seen = None;
     let mut gate = PlayerGate::default();
@@ -475,6 +483,36 @@ fn display(source: Source, mut probe: Option<Probe>) {
             sleep_tick(now, probe.is_some());
             continue;
         }
+        let requested = menu::LANGUAGE_REQUEST.load(std::sync::atomic::Ordering::Acquire);
+        if language_seen != requested {
+            language_seen = requested;
+            if source.hashes.is_some() && source.language.as_deref() != Some(USER_FILE) {
+                let code = if requested == 2 { "en" } else { "es" };
+                if source.language.as_deref() == Some(code) {
+                    translated = None;
+                    caption.forget_shown();
+                    overlay::hide_bottom();
+                } else {
+                    let path = source.path.with_file_name(format!("{code}.txt"));
+                    match load_language(index, &path) {
+                        Ok(cues) => {
+                            translated = Some(cues);
+                            caption.forget_shown();
+                            overlay::hide_bottom();
+                        }
+                        Err(e) => {
+                            menu::LANGUAGE_ERROR.store(true, Relaxed);
+                            tracing::warn!(%e, "radio-subs: conservo el idioma de subtítulos anterior");
+                        }
+                    }
+                }
+            }
+        }
+        let podcasts = menu::PODCASTS.load(Relaxed);
+        if podcasts_seen != podcasts {
+            podcasts_seen = podcasts;
+            if podcasts { caption.forget_shown(); } else { overlay::hide_bottom(); }
+        }
         let (active, muted) = if player_gate_enabled() {
             let radio = crate::radio_player::player();
             let seated = !matches!(crate::vehicle::seat(), crate::vehicle::Seat::None);
@@ -485,10 +523,11 @@ fn display(source: Source, mut probe: Option<Probe>) {
             (latest(all.into_iter(), now), false)
         };
         capture(&mut probe, now, active);
+        caption.minimum = Some(Duration::from_millis(u64::from(menu::MINIMUM.load(Relaxed))));
         let transition = if muted {
             caption.mute()
         } else {
-            caption.update(index, active, now)
+            caption.update(translated.as_ref().unwrap_or(index), active, now)
         };
         // Diagnostic until confirmed live: log the game's subtitle options on change.
         let prefs = crate::radio_player::subtitle_prefs();
@@ -502,10 +541,9 @@ fn display(source: Source, mut probe: Option<Probe>) {
         if prefs != prefs_seen {
             prefs_seen = prefs;
             tracing::info!(?prefs, "radio-subs: opciones de subtítulos del juego");
-            if let Some(p) = prefs {
-                overlay::set_subtitle_background(p.background.clamp(0, 2) as u8);
-                overlay::set_subtitle_size(if (1..=3).contains(&p.size) { p.size as u8 } else { 0 });
-            }
+            overlay::set_subtitle_names(prefs.is_none_or(|p| p.speaker != 0));
+            overlay::set_subtitle_background(prefs.map_or(255, |p| p.background.clamp(0, 2) as u8));
+            overlay::set_subtitle_size(prefs.filter(|p| (1..=3).contains(&p.size)).map_or(0, |p| p.size as u8));
             // Redraw the current cue with the new box/speaker.
             caption.forget_shown();
         }
@@ -514,7 +552,16 @@ fn display(source: Source, mut probe: Option<Probe>) {
         // (other build) keep the mod's defaults.
         let game_off = prefs.is_some_and(|p| p.subtitles != 2);
         let speaker_on = prefs.map_or(true, |p| p.speaker != 0);
-        let native_now = game_off || (yield_native && crate::radio_player::native_subtitle());
+        let native_active = crate::radio_player::native_subtitle();
+        // Publish the raw signal to the police overlay: only this loop reads
+        // the title's native subtitle queue and subtitle options.
+        super::publish_native_state(native_active, game_off);
+        let yield_mode = menu::YieldMode::load(&menu::YIELD_PODCAST);
+        let native_now = super::yields_to_native(
+            yield_mode == menu::YieldMode::Hide,
+            native_active,
+            game_off,
+        );
         match native.step(native_now) {
             NativeEdge::Started => {
                 tracing::info!(game_off, "radio-subs: subtítulo nativo u opciones del juego, cedemos");
@@ -530,10 +577,10 @@ fn display(source: Source, mut probe: Option<Probe>) {
             NativeEdge::None => {}
         }
         if let Some((line, reason, packet)) = transition {
-            if native_now {
+            if native_now || !podcasts {
                 // Ours waits; the state machine keeps tracking the radio.
             } else if let Some(cue) = line {
-                overlay::show_at_bottom(if speaker_on { &cue.speaker } else { "" }, &cue.text);
+                overlay::show(&cue.speaker, &cue.text, speaker_on);
             } else {
                 overlay::hide_bottom();
             }
@@ -553,6 +600,18 @@ fn display(source: Source, mut probe: Option<Probe>) {
         // Clear stale captions even if the APU receives no more commands.
         sleep_tick(now, probe.is_some());
     }
+}
+
+/// Same bank/timing metadata as the APU index, without copying its fingerprint table.
+fn load_language(index: &Index, path: &Path) -> io::Result<Index> {
+    let file = File::open(path).map_err(|e| file_error(path, e))?;
+    let mut cues = Index::default();
+    cues.banks.extend(index.banks.iter().map(|(&id, bank)| (id, super::Bank { packets: bank.packets, ..Default::default() })));
+    let cues = cues.read_cues(BufReader::new(file), Some(path))?;
+    if cues.banks.values().all(|bank| bank.cues.is_empty()) {
+        return Err(io::Error::other(format!("{}: sin subtítulos válidos", path.display())));
+    }
+    Ok(cues)
 }
 
 fn capture(probe: &mut Option<Probe>, now: Instant, active: Option<Sync>) {
@@ -1019,7 +1078,7 @@ fn vehicle_gate_enabled() -> bool {
     *ON.get_or_init(|| std::env::var_os("LARP_RADIO_SUBS_VEHICLE_ONLY").is_some_and(|v| v == "1"))
 }
 
-const MIN_VISIBLE: Duration = Duration::from_millis(1200);
+const MIN_VISIBLE: Duration = Duration::from_millis(menu::DEFAULT_MINIMUM as u64);
 const BRIDGE: Duration = Duration::from_millis(1000);
 const BANK_SWITCH: Duration = Duration::from_millis(250);
 
@@ -1037,6 +1096,7 @@ fn continues_from(previous: Sync, packet: Sync) -> bool {
 
 #[derive(Default)]
 pub(super) struct Display {
+    minimum: Option<Duration>,
     shown: Option<((u32, usize), Instant)>,
     last: Option<Sync>,
     gap_since: Option<Instant>,
@@ -1131,7 +1191,7 @@ impl Display {
         if self.shown.map(|(id, _)| id) == candidate.map(|(id, _)| id)
             || (candidate.is_none()
                 && self.shown.is_some_and(|(_, since)| {
-                    now.saturating_duration_since(since) < MIN_VISIBLE
+                    now.saturating_duration_since(since) < self.minimum.unwrap_or(MIN_VISIBLE)
                 }))
         {
             return None;

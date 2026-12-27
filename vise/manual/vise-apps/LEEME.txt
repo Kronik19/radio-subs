@@ -1,0 +1,19 @@
+radio-subs - via vise-apps (pestana en los Ajustes del juego)
+-------------------------------------------------------------
+Requisitos: VISE 0.6+ y vise-apps 0.2.0 (plugins/vise-mod-settings.asi).
+Instala vise-apps desde su release oficial (no viene en este paquete):
+https://github.com/bagelshootingvertigo/vise-apps/releases/tag/v0.2.0
+Copia tambien plugins/radio-subs-vise.asi (proxy minimo; el .asi principal
+se queda solo en mods/radio-subs.asi).
+En el juego: Ajustes -> Mod settings / Ajustes de mods -> Subtitulos de
+radio (4 interruptores). En config.ini: menus=f4,vise_apps (o auto).
+
+radio-subs - vise-apps route (tab inside the game Settings)
+-----------------------------------------------------------
+Requires VISE 0.6+ and vise-apps 0.2.0 (plugins/vise-mod-settings.asi).
+Install vise-apps from its official release (not bundled here):
+https://github.com/bagelshootingvertigo/vise-apps/releases/tag/v0.2.0
+Also copy plugins/radio-subs-vise.asi (minimal proxy; the main .asi stays
+only in mods/radio-subs.asi).
+In game: Settings -> Mod settings -> Radio subtitles (4 switches).
+In config.ini: menus=f4,vise_apps (or auto).

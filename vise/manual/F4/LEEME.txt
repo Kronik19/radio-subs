@@ -1,0 +1,13 @@
+radio-subs - via F4 (solo nucleo)
+----------------------------------
+Copia radio-subs.asi y la carpeta radio-subs/ en mods/ de VODKA.
+Abre el menu superpuesto con F4 (o Back/View + RB en mando): raton, vista
+previa y arrastre de posicion. No necesita VISE ni vise-apps.
+En config.ini: menus=f4.
+
+radio-subs - F4 route (core only)
+---------------------------------
+Copy radio-subs.asi and the radio-subs/ folder into VODKA's mods/.
+Open the overlay menu with F4 (or Back/View + RB on a gamepad): mouse,
+preview and position dragging. Needs neither VISE nor vise-apps.
+In config.ini: menus=f4.
