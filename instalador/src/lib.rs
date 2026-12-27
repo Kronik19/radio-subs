@@ -738,7 +738,7 @@ pub struct Env {
 
 pub fn detect_env(root: &Path) -> Env {
     let f = |rel: &str| root.join(rel).is_file();
-    let vise = f("vise.ini") || f("vise_core.dll") || f("plugins/vise-luau.asi");
+    let vise = f("vise_core.dll") || f("plugins/vise-luau.asi");
     let mut f4_owners = Vec::new();
     for dir in ["mods", "plugins"] {
         scan_f4(&root.join(dir), 0, &mut f4_owners);

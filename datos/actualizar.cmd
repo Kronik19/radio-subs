@@ -161,12 +161,12 @@
 :
 @call :tras_viejo & exit /b
 :tras_viejo
-"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%~dp0actualizar.ps1" -Modo tras_actualizar
+"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "%~dp0actualizar.ps1" -Modo tras_actualizar
 set "RC=%ERRORLEVEL%"
 pause
 exit /b %RC%
 :inicio
-"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%~dp0actualizar.ps1"
+"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "%~dp0actualizar.ps1"
 set "RC=%ERRORLEVEL%"
 pause
 exit /b %RC%

@@ -245,7 +245,7 @@ function Escribe-Menus([string]$Config, [string]$Valor) {
 function Detecta-Entorno([string]$Mods) {
     $root = Split-Path -Parent $Mods
     $f = { param($rel) Test-Path -LiteralPath (Join-Path $root $rel) -PathType Leaf }
-    $vise = (& $f 'vise.ini') -or (& $f 'vise_core.dll') -or (& $f 'plugins\vise-luau.asi')
+    $vise = (& $f 'vise_core.dll') -or (& $f 'plugins/vise-luau.asi')
     $kit = & $f 'scripts\lib\ui_kit.luau'
     $proxy = & $f 'plugins\radio-subs-vise.asi'
     $oldBridge = & $f 'plugins\radio-subs.asi'
@@ -415,6 +415,13 @@ function Recomienda-Via($Entorno, [string]$Config) {
     return 'f4'
 }
 
+# Pregunta al usuario. Si la ventana no admite preguntas (-NonInteractive) devuelve
+# vacio: se usa la via recomendada y no se instala ninguna dependencia.
+function Pregunta([string]$Texto) {
+    try { return [string](Read-Host $Texto) }
+    catch [System.Management.Automation.PSInvalidOperationException] { Write-Host $Texto; return '' }
+}
+
 function Elige-Via([string]$Modo, [string]$Recomendada, [bool]$Es) {
     $opts = @(Opciones-Via)
     if ($Modo -and $Modo -cnotin @('preguntar', 'tras_actualizar')) {
@@ -436,7 +443,7 @@ function Elige-Via([string]$Modo, [string]$Recomendada, [bool]$Es) {
     for ($i = 0; $i -lt $opts.Count; $i++) { if ($opts[$i].Id -ceq $Recomendada) { $recN = $i + 1 } }
     $preg = if ($Es) { "Opcion [1-$($opts.Count)] (Intro = $recN, recomendada): " } else { "Choice [1-$($opts.Count)] (Enter = $recN, recommended): " }
     while ($true) {
-        $r = Read-Host $preg
+        $r = Pregunta $preg
         if ($null -eq $r -or $r.Trim() -eq '') { return $opts[$recN - 1] }
         $num = 0
         if ([int]::TryParse($r.Trim(), [ref]$num) -and $num -ge 1 -and $num -le $opts.Count) {
@@ -551,84 +558,158 @@ function Aplica-Via([string]$Mods, [string]$ValorMenus, $Entorno, [bool]$Es) {
     $extras = Join-Path $Mods 'radio-subs\extras'
     $hay = Extrae-Extras (Join-Path $Mods 'radio-subs.asi') $extras
     $cfg = Join-Path $Mods 'radio-subs\config.ini'
-    Escribe-Menus $cfg $ValorMenus
-    if ($Es) { Write-Host "menus=$ValorMenus guardado en config.ini." } else { Write-Host "menus=$ValorMenus saved to config.ini." }
     Migra-PluginViejo $Entorno.Root
-    if (-not $Entorno.Vise) {
-        if ($Es) { Write-Host 'VISE no detectado: solo se instalan los ficheros del nucleo.' } else { Write-Host 'VISE not detected: only the core files are installed.' }
-        return
+    if ($Entorno.Vise -and $hay) {
+        $copiados = @(Instala-ExtrasVise $Mods $extras $ValorMenus $Entorno)
+        if ($Es) { Write-Host "VISE detectado: extras copiados ($($copiados.Count))." } else { Write-Host "VISE detected: extras copied ($($copiados.Count))." }
     }
-    if (-not $hay) {
-        if ($Es) { Write-Host 'Aviso: el radio-subs.asi instalado no trae extras de VISE.' } else { Write-Host 'Warning: the installed radio-subs.asi has no VISE extras.' }
-        return
-    }
-    $copiados = @(Instala-ExtrasVise $Mods $extras $ValorMenus $Entorno)
-    if ($Es) { Write-Host "VISE detectado: extras copiados ($($copiados.Count))." } else { Write-Host "VISE detected: extras copied ($($copiados.Count))." }
-    foreach ($c in $copiados) { Write-Host "  $c" }
+    $actual = Detecta-Entorno $Mods
+    $disponibles = @($ValorMenus.Split(',') | Where-Object {
+        switch -CaseSensitive ($_) {
+            'vise_kit' { $actual.Vise -and $actual.UiKit -and $actual.Bridge -and $actual.Script }
+            'vise_apps' { $actual.Vise -and $actual.Bridge -and $actual.ViseApps }
+            default { $true }
+        }
+    }) -join ','
+    if ($disponibles -cne $ValorMenus) { Write-Warning 'Via de VISE no disponible; se conserva F4 / VISE route unavailable; F4 remains enabled.' }
+    Escribe-Menus $cfg $disponibles
+    if ($Es) { Write-Host "menus=$disponibles guardado en config.ini." } else { Write-Host "menus=$disponibles saved to config.ini." }
 }
 
 # --- Dependencias oficiales (solo con confirmacion explicita) ------------------
-function Instala-ZipOficial([string]$Zip, [string]$Root, [string]$Tipo) {
+function Busca-AssetOficial($Release, [string]$Nombre) {
+    $assets = @($Release.assets | Where-Object { $_.name -ceq $Nombre })
+    if ($assets.Count -ne 1) { Falla 'Paquete oficial ausente o duplicado / Missing or duplicate official package.' 2 }
+    return $assets[0]
+}
+
+function Selecciona-Vise($Release) {
+    if ($Release.draft -isnot [bool] -or $Release.draft -or $Release.prerelease -isnot [bool] -or $Release.prerelease -or
+        $Release.tag_name -cnotmatch '^v([0-9]{1,9}\.[0-9]{1,9}\.[0-9]{1,9})\z') {
+        Falla 'Release estable de VISE no valida / Invalid stable VISE release.' 2
+    }
+    $nombre = 'VISE-Runner-Bundle-' + $Matches[1] + '-windows-x64.zip'
+    $asset = Busca-AssetOficial $Release $nombre
+    if ($asset.digest -cnotmatch '^sha256:([a-fA-F0-9]{64})\z') { Falla 'VISE sin SHA-256 oficial / No official VISE SHA-256.' 2 }
+    return @{ Nombre = $nombre; Hash = $Matches[1]; Tag = $Release.tag_name }
+}
+
+function Plan-ZipOficial([string[]]$Nombres, [string]$Bundle) {
+    $vistos = @{}; $plan = @()
+    foreach ($n in $Nombres) {
+        $dir = $n.EndsWith('/')
+        $ruta = $n.TrimEnd('/')
+        if (($dir -and $n -cne "$ruta/") -or $ruta.Length -gt 220 -or $vistos.ContainsKey($ruta)) { Falla "Ruta ZIP duplicada o no valida / Invalid or duplicate ZIP path: $n" }
+        foreach ($parte in $ruta.Split('/')) {
+            if ($parte -cnotmatch '^[A-Za-z0-9._-]+\z' -or $parte.EndsWith('.') -or $parte -match '^(CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])(\.|\z)') {
+                Falla "Ruta ZIP no valida / Invalid ZIP path: $n"
+            }
+        }
+        $vistos[$ruta] = $dir
+        if ($Bundle) {
+            if ($dir -and $ruta -ceq $Bundle) { continue }
+            if (-not $ruta.StartsWith("$Bundle/", [StringComparison]::Ordinal)) { Falla 'Raiz ZIP inesperada / Unexpected ZIP root.' }
+            $rel = $ruta.Substring($Bundle.Length + 1)
+            if (-not $dir -and $rel -cmatch '^(?:xinput1_4\.dll|vise_core\.dll|ViceHook\.dll|vise\.ini|vise-bundle\.json|mods/(?:stream/)?README\.txt)\z|^(?:profiles|plugins|scripts|tools|licenses)/') {
+                $plan += @{ S = $ruta; R = $rel }
+            }
+        } elseif (-not $dir -and $ruta.Split('/')[-1] -ceq 'vise-mod-settings.asi') {
+            $plan += @{ S = $ruta; R = 'plugins/vise-mod-settings.asi' }
+        }
+    }
+    foreach ($ruta in $vistos.Keys) {
+        while ($ruta.Contains('/')) {
+            $ruta = $ruta.Substring(0, $ruta.LastIndexOf('/'))
+            if ($vistos.ContainsKey($ruta) -and -not $vistos[$ruta]) { Falla 'Ruta ZIP conflictiva / Conflicting ZIP path.' }
+        }
+    }
+    if ($Bundle) {
+        $rels = @($plan | ForEach-Object { $_.R })
+        foreach ($req in 'xinput1_4.dll','vise_core.dll','ViceHook.dll','vise.ini','vise-bundle.json','profiles/1.0.2.1.json','plugins/vise-luau.asi','scripts/lib/ui_kit.luau') {
+            if ($rels -cnotcontains $req) { Falla "Paquete VISE incompleto / Incomplete VISE package: $req" }
+        }
+    } elseif ($plan.Count -ne 1) { Falla 'Se esperaba un unico / Expected exactly one vise-mod-settings.asi.' }
+    return $plan
+}
+
+function Instala-ZipOficial([string]$Zip, [string]$Root, [string]$Tipo, [string]$Bundle) {
+    if (($Tipo -ceq 'vise') -ne [bool]$Bundle) { Falla 'Raiz de dependencia no valida / Invalid dependency root.' }
     $tmp = Join-Path $env:TEMP ('rs-dep-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $tmp | Out-Null
     try {
-        & "$env:SystemRoot\System32\tar.exe" -xf $Zip -C $tmp 2>$null
-        if ($LASTEXITCODE -ne 0) { Falla 'No se pudo descomprimir la dependencia / Could not extract dependency.' 3 }
-        $plan = @()
-        $todos = @(Get-ChildItem -LiteralPath $tmp -Recurse -Force -File | ForEach-Object {
-            if ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) { Falla 'Enlace en la dependencia / Link in dependency.' 3 }
-            $_.FullName
-        })
-        foreach ($f in $todos) {
-            $name = Split-Path -Leaf $f
-            $dst = $null
-            if ($Tipo -ceq 'vise') {
-                if ($name -ieq 'vise_core.dll') { $dst = Join-Path $Root 'vise_core.dll' }
-                elseif ($name -ieq 'vise-luau.asi') { $dst = Join-Path $Root 'plugins\vise-luau.asi' }
-                elseif ($name -match '^ui_kit(_[a-z0-9]+)?\.(luau|png)$') { $dst = Join-Path $Root ('scripts\lib\' + $name) }
-                elseif ($name -ieq 'vise.ini' -and -not (Test-Path -LiteralPath (Join-Path $Root 'vise.ini'))) { $dst = Join-Path $Root 'vise.ini' }
-            } elseif ($Tipo -ceq 'vise-apps') {
-                if ($name -ieq 'vise-mod-settings.asi') { $dst = Join-Path $Root 'plugins\vise-mod-settings.asi' }
+        $tar = Join-Path $env:SystemRoot 'System32/tar.exe'
+        $names = @(& $tar -tf $Zip)
+        if ($LASTEXITCODE -ne 0) { Falla 'No se pudo leer ZIP / Could not list ZIP.' }
+        $verbose = @(& $tar -tvf $Zip)
+        if ($LASTEXITCODE -ne 0 -or $verbose.Count -ne $names.Count) { Falla 'ZIP no valido / Invalid ZIP.' }
+        for ($i = 0; $i -lt $names.Count; $i++) {
+            $tipoEntrada = if ($names[$i].EndsWith('/')) { 'd' } else { '-' }
+            if (-not $verbose[$i].StartsWith($tipoEntrada) -or -not $verbose[$i].EndsWith(' ' + $names[$i], [StringComparison]::Ordinal)) {
+                Falla 'Tipo de entrada ZIP no valido / Invalid ZIP entry type.'
             }
-            if ($dst) { $plan += @{ S = $f; D = $dst } }
         }
-        $requerido = if ($Tipo -ceq 'vise') { 'vise_core.dll' } else { 'vise-mod-settings.asi' }
-        $hayReq = @($plan | Where-Object { (Split-Path -Leaf $_.D) -ieq $requerido }).Count
-        if ($hayReq -ne 1) { Falla "La dependencia no trae $requerido / Dependency does not include $requerido." 3 }
-        foreach ($p in $plan) { Destino-Ok $p.D }
-        $bakDir = Join-Path $Root ('.rs-dep-bak-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
-        $hechos = @()
-        try {
-            New-Item -ItemType Directory -Path $bakDir -Force | Out-Null
-            foreach ($p in $plan) {
-                $rel = $p.D.Substring($Root.Length).TrimStart('\')
-                $bak = Join-Path $bakDir $rel
-                if (Test-Path -LiteralPath $p.D) {
-                    New-Item -ItemType Directory -Path (Split-Path -Parent $bak) -Force | Out-Null
-                    [IO.File]::Copy($p.D, $bak, $true)
-                    $p.B = $bak
+        $plan = @(Plan-ZipOficial $names $Bundle)
+        $out = Join-Path $tmp 'x'
+        New-Item -ItemType Directory -Path $out | Out-Null
+        & $tar -xf $Zip -C $out
+        if ($LASTEXITCODE -ne 0) { Falla 'No se pudo descomprimir ZIP / Could not extract ZIP.' }
+        if ($Bundle) {
+            [IO.File]::WriteAllText((Join-Path $out 'ViceHook-default.ini'), "[keys]`r`nreload_key=145`r`n")
+            $plan += @{ S = 'ViceHook-default.ini'; R = 'ViceHook.ini' }
+            $plan = @($plan | Sort-Object { $_.R -ceq 'xinput1_4.dll' })
+        }
+        $rootInfo = [IO.DirectoryInfo]::new([IO.Path]::GetFullPath($Root))
+        for ($d = $rootInfo; $null -ne $d; $d = $d.Parent) { Carpeta-Ok $d.FullName }
+        $pending = @()
+        foreach ($p in $plan) {
+            $src = Join-Path $out $p.S
+            if (-not [IO.File]::Exists($src)) { Falla 'Falta un fichero del ZIP / ZIP file missing.' }
+            for ($d = [IO.FileInfo]::new($src).Directory; $d.FullName -ne $out; $d = $d.Parent) { Carpeta-Ok $d.FullName }
+            Destino-Ok $src
+            $dst = Join-Path $rootInfo.FullName $p.R
+            $padres = @()
+            for ($d = [IO.FileInfo]::new($dst).Directory; $d.FullName -ne $rootInfo.FullName; $d = $d.Parent) { $padres = @($d.FullName) + $padres }
+            foreach ($d in $padres) {
+                if (Get-Item -LiteralPath $d -Force -ErrorAction SilentlyContinue) { Carpeta-Ok $d }
+            }
+            if (Get-Item -LiteralPath $dst -Force -ErrorAction SilentlyContinue) {
+                Destino-Ok $dst
+                if ($Bundle -and $p.R -cin @('xinput1_4.dll','vise_core.dll','ViceHook.dll','plugins/vise-luau.asi') -and
+                    (Get-FileHash -LiteralPath $src).Hash -cne (Get-FileHash -LiteralPath $dst).Hash) {
+                    Falla "Fichero incompatible conservado / Incompatible existing file preserved: $($p.R)"
                 }
-                $d = Split-Path -Parent $p.D
-                if (-not (Test-Path -LiteralPath $d)) { New-Item -ItemType Directory -Path $d -Force | Out-Null }
-                [IO.File]::Copy($p.S, $p.D, $true)
-                $hechos += $p
+                $bak = Join-Path (Join-Path $tmp 'backup') $p.R
+                [void][IO.Directory]::CreateDirectory((Split-Path -Parent $bak))
+                [IO.File]::Copy($dst, $bak, $false)
+            } else { $pending += @{ S = $src; D = $dst; Padres = $padres } }
+        }
+        $puestos = @(); $creados = @()
+        try {
+            if (Get-Process -Name 'vodka','game_scarlett_master' -ErrorAction SilentlyContinue) { Falla 'Cierra el juego / Close the game.' }
+            foreach ($p in $pending) {
+                foreach ($d in $p.Padres) {
+                    if (-not (Get-Item -LiteralPath $d -Force -ErrorAction SilentlyContinue)) {
+                        New-Item -ItemType Directory -Path $d | Out-Null
+                        $creados = @($d) + $creados
+                    }
+                    Carpeta-Ok $d
+                }
+                $from = [IO.File]::OpenRead($p.S)
+                try {
+                    $to = [IO.File]::Open($p.D, 'CreateNew', 'Write', 'None')
+                    $puestos = @($p.D) + $puestos
+                    try { $from.CopyTo($to); $to.Flush() } finally { $to.Dispose() }
+                } finally { $from.Dispose() }
             }
         } catch {
-            $err = $_.Exception.Message
-            foreach ($p in $hechos) {
-                try {
-                    if ($p.B -and (Test-Path -LiteralPath $p.B)) { [IO.File]::Copy($p.B, $p.D, $true) }
-                    else { Remove-Item -LiteralPath $p.D -Force -ErrorAction SilentlyContinue }
-                } catch { }
-            }
+            $rollback = $false
+            foreach ($f in $puestos) { try { [IO.File]::Delete($f) } catch { $rollback = $true } }
+            foreach ($d in $creados) { try { [IO.Directory]::Delete($d, $false) } catch { $rollback = $true } }
+            if ($rollback) { Write-Warning 'Limpieza parcial de la dependencia / Partial dependency rollback.' }
             throw
-        } finally {
-            Remove-Item -Recurse -Force -LiteralPath $bakDir -ErrorAction SilentlyContinue
         }
-        return @($plan | ForEach-Object { $_.D })
-    } finally {
-        Remove-Item -Recurse -Force -LiteralPath $tmp -ErrorAction SilentlyContinue
-    }
+        return $puestos
+    } finally { Remove-Item -Recurse -Force -LiteralPath $tmp -ErrorAction SilentlyContinue }
 }
 
 function Instala-ViseAppsOficial([string]$Root) {
@@ -639,13 +720,9 @@ function Instala-ViseAppsOficial([string]$Root) {
         $jpath = Join-Path $tmp 'rel.json'
         Baja 'https://api.github.com/repos/bagelshootingvertigo/vise-apps/releases/tags/v0.2.0' $jpath $MaxApi
         $j = ConvertFrom-Json ([IO.File]::ReadAllText($jpath))
-        $zip = $null
-        foreach ($a in @($j.assets)) {
-            if ($a -is [pscustomobject] -and $a.name -is [string] -and $a.name -match '\.zip$') { $zip = $a; break }
-        }
-        if (-not $zip) { Falla 'vise-apps 0.2.0 no publica zip / no zip asset.' 2 }
-        $uri = [string]$zip.browser_download_url
-        if ($uri -cnotmatch '^https://github\.com/bagelshootingvertigo/vise-apps/') { Falla 'URL de vise-apps no oficial / unofficial URL.' 2 }
+        $nombre = 'vise-apps-0.2.0.zip'
+        $null = Busca-AssetOficial $j $nombre
+        $uri = "https://github.com/bagelshootingvertigo/vise-apps/releases/download/v0.2.0/$nombre"
         $zpath = Join-Path $tmp 'vise-apps.zip'
         Baja $uri $zpath $MaxPkg
         $got = (Get-FileHash -Algorithm SHA256 -LiteralPath $zpath).Hash.ToLowerInvariant()
@@ -656,57 +733,40 @@ function Instala-ViseAppsOficial([string]$Root) {
     }
 }
 
-function Instala-ViseOficial([string]$Root, [scriptblock]$ConfirmaHash) {
+function Instala-ViseOficial([string]$Root) {
     $tmp = Join-Path $env:TEMP ('rs-vise-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $tmp | Out-Null
     try {
         $jpath = Join-Path $tmp 'rel.json'
         Baja 'https://api.github.com/repos/letilav0/VISE/releases/latest' $jpath $MaxApi
-        $j = ConvertFrom-Json ([IO.File]::ReadAllText($jpath))
-        if ($j -is [array]) { $j = $j[0] }
-        if ($j.draft -or $j.prerelease) { Falla 'VISE latest no es estable / not a stable release.' 2 }
-        $zip = $null
-        foreach ($a in @($j.assets)) {
-            if ($a -is [pscustomobject] -and $a.name -is [string] -and $a.name -match '\.zip$') { $zip = $a; break }
-        }
-        if (-not $zip) { Falla 'La release de VISE no publica zip / no zip asset.' 2 }
-        $uri = [string]$zip.browser_download_url
-        if ($uri -cnotmatch '^https://github\.com/letilav0/VISE/releases/download/') { Falla 'URL de VISE no oficial / unofficial URL.' 2 }
-        $zpath = Join-Path $tmp 'vise.zip'
-        Baja $uri $zpath $MaxPkg
-        $got = (Get-FileHash -Algorithm SHA256 -LiteralPath $zpath).Hash.ToLowerInvariant()
-        $dig = [string]$zip.digest
-        if ($dig -cmatch '^sha256:([0-9a-f]{64})$') {
-            if ($got -cne $Matches[1]) { Falla "SHA-256 de VISE no coincide / mismatch: $got" 3 }
-        } else {
-            if (-not $ConfirmaHash -or -not (& $ConfirmaHash $got)) { Falla 'Sin SHA-256 publicado; instalacion cancelada / no published hash; cancelled.' 3 }
-        }
-        return Instala-ZipOficial $zpath $Root 'vise'
-    } finally {
-        Remove-Item -Recurse -Force -LiteralPath $tmp -ErrorAction SilentlyContinue
-    }
+        $asset = Selecciona-Vise (ConvertFrom-Json ([IO.File]::ReadAllText($jpath)))
+        $nombre = $asset.Nombre
+        $zpath = Join-Path $tmp $nombre
+        Baja "https://github.com/letilav0/VISE/releases/download/$($asset.Tag)/$nombre" $zpath $MaxPkg
+        if ((Get-FileHash -Algorithm SHA256 -LiteralPath $zpath).Hash -ine $asset.Hash) { Falla 'SHA-256 de VISE no coincide / SHA-256 mismatch.' }
+        return Instala-ZipOficial $zpath $Root 'vise' ($nombre.Substring(0, $nombre.Length - 4))
+    } finally { Remove-Item -Recurse -Force -LiteralPath $tmp -ErrorAction SilentlyContinue }
 }
 
 function Ofrece-Dependencias([string]$Mods, $Entorno, [string]$Valor, [bool]$Es, [bool]$Preguntar) {
-    if ($Valor -cnotmatch 'vise_kit|vise_apps') { return $Entorno }
-    $necesitaApps = $Valor -cmatch 'vise_apps'
-    if (-not $Preguntar) { return $Entorno }
-    if (-not $Entorno.Vise -and -not ($Entorno.ViseApps -and -not $necesitaApps)) {
-        $q = if ($Es) { 'Falta VISE (oficial, GitHub letilav0/VISE). Instalarlo ahora? S/N: ' } else { 'VISE is missing (official, GitHub letilav0/VISE). Install it now? Y/N: ' }
-        $r = Read-Host $q
-        if ($r -match '^[sSyY]') {
-            $conf = { param($h) $c = Read-Host (if ($Es) { "Hash calculado: $h (el autor no publica SHA-256). Continuar? S/N: " } else { "Computed hash: $h (author publishes no SHA-256). Continue? Y/N: " }); return ($c -match '^[sSyY]') }
-            $inst = @(Instala-ViseOficial $Entorno.Root $conf)
-            if ($Es) { Write-Host "VISE instalado ($($inst.Count) ficheros)." } else { Write-Host "VISE installed ($($inst.Count) files)." }
+    if (-not $Preguntar -or $Valor -cnotmatch 'vise_kit|vise_apps') { return $Entorno }
+    if (-not $Entorno.Vise) {
+        $q = if ($Es) { 'Falta VISE (oficial). Instalarlo ahora? (S/N, N por defecto): ' } else { 'Official VISE is missing. Install now? (Y/N, default N): ' }
+        if ((Pregunta $q) -match '^(s|si|y|yes)$') {
+            try {
+                $inst = @(Instala-ViseOficial $Entorno.Root)
+                if ($Es) { Write-Host "VISE instalado ($($inst.Count) ficheros)." } else { Write-Host "VISE installed ($($inst.Count) files)." }
+            } catch { Write-Warning "No se pudo instalar VISE / Could not install VISE: $($_.Exception.Message) https://github.com/letilav0/VISE/releases" }
             $Entorno = Detecta-Entorno $Mods
         }
     }
-    if ($necesitaApps -and -not $Entorno.ViseApps) {
-        $q = if ($Es) { 'Falta vise-apps 0.2.0 (oficial, GitHub). Instalarlo ahora? S/N: ' } else { 'vise-apps 0.2.0 is missing (official, GitHub). Install it now? Y/N: ' }
-        $r = Read-Host $q
-        if ($r -match '^[sSyY]') {
-            $inst = @(Instala-ViseAppsOficial $Entorno.Root)
-            if ($Es) { Write-Host "vise-apps instalado ($($inst.Count) ficheros)." } else { Write-Host "vise-apps installed ($($inst.Count) files)." }
+    if ($Entorno.Vise -and $Valor -cmatch 'vise_apps' -and -not $Entorno.ViseApps) {
+        $q = if ($Es) { 'Falta vise-apps 0.2.0 (oficial). Instalarlo ahora? (S/N, N por defecto): ' } else { 'Official vise-apps 0.2.0 is missing. Install now? (Y/N, default N): ' }
+        if ((Pregunta $q) -match '^(s|si|y|yes)$') {
+            try {
+                $inst = @(Instala-ViseAppsOficial $Entorno.Root)
+                if ($Es) { Write-Host "vise-apps instalado ($($inst.Count) ficheros)." } else { Write-Host "vise-apps installed ($($inst.Count) files)." }
+            } catch { Write-Warning "No se pudo instalar vise-apps / Could not install vise-apps: $($_.Exception.Message)" }
             $Entorno = Detecta-Entorno $Mods
         }
     }
@@ -737,7 +797,7 @@ function Configura-TrasInstalar([string]$Mods, [string]$Modo, [string]$ValorForz
     $preguntar = ($Modo -ceq 'preguntar' -or $Modo -ceq 'tras_actualizar' -or -not $Modo)
     $env = Ofrece-Dependencias $Mods $env $opcion.Valor $es $preguntar
     Aplica-Via $Mods $opcion.Valor $env $es
-    if ($es) { Write-Host ("Listo: via '{0}' aplicada." -f $opcion.Id) } else { Write-Host ("Done: route '{0}' applied." -f $opcion.Id) }
+    if ($es) { Write-Host 'Listo.' } else { Write-Host 'Done.' }
 }
 
 # Permite cargar las funciones sin ejecutar nada (tests).
@@ -769,13 +829,13 @@ try {
     # Tras actualizar con el actualizador viejo (0.1.2/0.1.3) el .cmd nuevo
     # reanuda la ventana en :tras_viejo y llama aqui: sin volver a descargar nada,
     # muestra la eleccion de vias y copia los extras de VISE desde el payload.
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     if ($Modo -ceq 'tras_actualizar') {
         Configura-TrasInstalar $Mods $Modo
         Write-Host ''
         exit 0
     }
 
-    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     $tmp = Join-Path $env:LOCALAPPDATA ('Temp\radio-subs-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $tmp | Out-Null
 

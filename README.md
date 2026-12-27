@@ -1,6 +1,6 @@
 Público: jugadores y desarrolladores (ES + EN). Guía para personas y guía para agentes.
 
-# radio-subs 0.2.0-beta
+# radio-subs 0.2.1-beta
 
 Subtítulos para los podcasts de la radio de GTA VI y para la radio de policía
 (centralita y agentes) en español e inglés, como mod `.asi` independiente para
@@ -62,7 +62,7 @@ La opción **Subtítulos** del juego debe estar en **Sí** (con «Solo misiones�
 son opcionales.
 
 **Instalador (recomendado).** Descarga y ejecuta
-`radio-subs-instalador-0.2.0-beta.exe`. Elige Instalar; detecta la carpeta de
+`radio-subs-instalador-0.2.1-beta.exe`. Elige Instalar; detecta la carpeta de
 VODKA (`%LOCALAPPDATA%\VODKA` o la que indiques), descarga la última versión
 firmada de GitHub y deja elegir la vía antes de descargar. Puede ofrecer
 instalar VISE o vise-apps oficiales solo si lo confirmas. **No está firmado con
@@ -78,7 +78,11 @@ auto|f4|vise|vise-apps|todo`, `--accion instalar|actualizar` y `--yes`.
 nuevo incluye el bloque `:tras_viejo`). El mod no se conecta a internet; solo
 lo hacen el actualizador y el instalador cuando los ejecutas.
 
-**Manual por vía.** Descarga `radio-subs-0.2.0-beta.rar`, descomprímelo en una
+**Si vienes de la 0.2.0-beta:** su `actualizar.cmd` puede fallar al preguntar
+antes de descargar. Usa el instalador `.exe` o copia encima el `.rar`
+conservando `config.ini` y `estilo.ini`.
+
+**Manual por vía.** Descarga `radio-subs-0.2.1-beta.rar`, descomprímelo en una
 carpeta aparte y copia `radio-subs.asi` y la carpeta `radio-subs` completa en
 la carpeta `mods` de VODKA (quedan `mods\radio-subs.asi` y
 `mods\radio-subs\`). El `LEEME` va dentro de `radio-subs\`; no sustituyas el
@@ -107,9 +111,10 @@ opciones de subtítulos del juego cuando el canal está anclado.
 
 | Archivo | SHA-256 | VirusTotal |
 | --- | --- | --- |
-| `radio-subs-0.2.0-beta.rar` | `814dfd4df179538ed3f1a535ed5ef7cdfe08b0ad5826b120127f10e43471a01b` | [ver](https://www.virustotal.com/gui/file/814dfd4df179538ed3f1a535ed5ef7cdfe08b0ad5826b120127f10e43471a01b) |
-| `radio-subs-instalador-0.2.0-beta.exe` | `500eeb2a33bb103881f17a260dc9e6454336313851d9b44409df249fa49cf60d` | [ver](https://www.virustotal.com/gui/file/500eeb2a33bb103881f17a260dc9e6454336313851d9b44409df249fa49cf60d) |
-| `radio-subs.asi` (dentro del `.rar`) | `6d2ac79845ad9e7fb17f356f0c54d87d761823a1b885466b5a0939666b9be1a9` | [ver](https://www.virustotal.com/gui/file/6d2ac79845ad9e7fb17f356f0c54d87d761823a1b885466b5a0939666b9be1a9) |
+| `radio-subs-0.2.1-beta.rar` | `5787549816becbe36914795e40e856c40d2ac4f079eac4ea5e8884a58820b2a1` | [buscar](https://www.virustotal.com/gui/file/5787549816becbe36914795e40e856c40d2ac4f079eac4ea5e8884a58820b2a1) |
+| `radio-subs-0.2.1-beta.zip` | `39e1b945e3b3cdc2450d6c761a5c407337317ae14edad27a29ccd00195434f2c` | [buscar](https://www.virustotal.com/gui/file/39e1b945e3b3cdc2450d6c761a5c407337317ae14edad27a29ccd00195434f2c) |
+| `radio-subs-instalador-0.2.1-beta.exe` | `b92935c976f90a205a9fc60f8735bd595c2b616d19d64ecd183c5498c1a6d441` | [buscar](https://www.virustotal.com/gui/file/b92935c976f90a205a9fc60f8735bd595c2b616d19d64ecd183c5498c1a6d441) |
+| `radio-subs.asi` (dentro del `.rar`) | `38fcc9b95ca4e5c34dacabcca16bb08b082a70dae0842a1c3b2c38fe96d18ff6` | [buscar](https://www.virustotal.com/gui/file/38fcc9b95ca4e5c34dacabcca16bb08b082a70dae0842a1c3b2c38fe96d18ff6) |
 
 El instalador no está firmado con certificado Authenticode (SmartScreen avisa);
 las releases y el actualizador sí van firmados (RSA-3072). El código está en
@@ -143,7 +148,7 @@ persistente.
 
 ---
 
-# radio-subs 0.2.0-beta — English
+# radio-subs 0.2.1-beta — English
 
 Subtitles for GTA VI radio podcasts and for the police radio (dispatcher and
 officers) in Spanish and English, as a standalone `.asi` mod for VODKA: it
@@ -205,7 +210,7 @@ Requires Windows 10/11 64-bit, VODKA 0.7.5 or later, GTA VI 1.0.2.1. The game's
 captions are hidden). VISE 0.6+ and vise-apps 0.2.0 are optional.
 
 **Installer (recommended).** Download and run
-`radio-subs-instalador-0.2.0-beta.exe`. Choose Install; it finds the VODKA
+`radio-subs-instalador-0.2.1-beta.exe`. Choose Install; it finds the VODKA
 folder (`%LOCALAPPDATA%\VODKA` or the one you type), downloads the latest
 signed GitHub release and lets you choose the route before downloading. It can
 offer to install official VISE or vise-apps only after you confirm. **It is not
@@ -221,7 +226,11 @@ choice in the same window after updating (the new `.cmd` includes the
 `:tras_viejo` block). The mod itself never goes online; only the updater and
 the installer do, when you run them.
 
-**Manual per route.** Download `radio-subs-0.2.0-beta.rar`, extract it to a
+**Upgrading from 0.2.0-beta:** its `actualizar.cmd` may fail when prompting
+before the download. Use the `.exe` installer or copy the `.rar` contents over
+your install, keeping `config.ini` and `estilo.ini`.
+
+**Manual per route.** Download `radio-subs-0.2.1-beta.rar`, extract it to a
 separate folder and copy `radio-subs.asi` and the whole `radio-subs` folder
 into VODKA's `mods` folder (`mods\radio-subs.asi` and `mods\radio-subs\`). The
 `LEEME` goes inside `radio-subs\`; do not overwrite other mods' root `LEEME`.

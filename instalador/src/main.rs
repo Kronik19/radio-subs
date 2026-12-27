@@ -16,6 +16,44 @@ const VISE_URL: &str = "https://github.com/letilav0/VISE/releases";
 const VISE_APPS_URL: &str = "https://github.com/bagelshootingvertigo/vise-apps/releases/tag/v0.2.0";
 const VISE_APPS_SHA: &str = "239d4912ddb58b279d3cd79aacb10146695461269cea0147137e20a062eb92c0";
 
+mod dependency;
+
+#[cfg(test)]
+mod dependency_tests {
+    use super::*;
+    use crate::dependency::{dependency_plan, vise_asset};
+
+    #[test]
+    fn selects_only_the_official_runner_bundle() {
+        let asset = lib::parse_json(r#"{"tag_name":"v1.1.0","draft":false,"prerelease":false,"assets":[{"name":"VISE-Developer-SDK-1.1.0-windows-x64.zip"},{"name":"VISE-Kelvaroq-1.1.0-windows-x64.zip"},{"name":"VISE-Manager-1.1.0-windows-x64.zip"},{"name":"VISE-Runner-Bundle-1.1.0-windows-x64.zip","digest":"sha256:332fa77015bf4265c0bed805743c5cc403760ab1f9b37d01b5d8a366fb8755df"}]}"#).unwrap();
+        let (name, _) = vise_asset(&asset).unwrap();
+        assert_eq!(name, "VISE-Runner-Bundle-1.1.0-windows-x64.zip");
+        let invalid = lib::parse_json(r#"{"tag_name":"v1.1.0","draft":false,"prerelease":false,"assets":[{"name":"VISE-Runner-Bundle-1.1.0-windows-x64.zip"}]}"#).unwrap();
+        assert!(vise_asset(&invalid).is_err());
+    }
+
+    #[test]
+    fn plans_runner_payload_without_installing_helpers() {
+        let root = "VISE-Runner-Bundle-1.1.0-windows-x64";
+        let files = ["xinput1_4.dll", "vise_core.dll", "ViceHook.dll", "vise.ini",
+            "vise-bundle.json", "profiles/1.0.2.1.json", "profiles/natives.1.0.2.1.json",
+            "plugins/vise-luau.asi", "plugins/vise-menu.asi", "plugins/.disabled/hello.asi",
+            "scripts/lib/ui_kit.luau", "tools/vise-manage.ps1", "mods/stream/README.txt",
+            "optional/kerosene.zip", "Install-VISE.cmd"];
+        let names: Vec<_> = files.iter().map(|f| format!("{root}/{f}")).collect();
+        let plan = dependency_plan(&names, Some(root)).unwrap();
+        assert_eq!(plan.iter().map(|(_, dst)| dst.as_str()).collect::<Vec<_>>(), &files[..13]);
+        for bad in ["../escape", "scripts/../escape", "plugins/AUX.txt", "scripts/lib/file.lua:stream", "plugins/tail."] {
+            let mut invalid = names.clone();
+            invalid.push(format!("{root}/{bad}"));
+            assert!(dependency_plan(&invalid, Some(root)).is_err(), "{bad}");
+        }
+        let mut dup = names;
+        dup.push(format!("{root}/plugins/VISE-LUAU.ASI"));
+        assert!(dependency_plan(&dup, Some(root)).is_err());
+    }
+}
+
 // ---------------------------------------------------------------- Win32 ffi
 
 type Hinternet = *mut c_void;
@@ -270,8 +308,7 @@ fn ask(prompt: &str) -> String {
 }
 
 fn yes(s: &str) -> bool {
-    let l = s.trim().to_lowercase();
-    l.starts_with('s') || l.starts_with('y')
+    matches!(s.trim().to_ascii_lowercase().as_str(), "s" | "si" | "y" | "yes")
 }
 
 fn now_id() -> String {
@@ -481,9 +518,13 @@ fn validate_extract(out: &Path, tag: &str, es: bool) -> Result<(), String> {
     Ok(())
 }
 
+fn system_tar() -> PathBuf {
+    PathBuf::from(std::env::var_os("SystemRoot").unwrap_or_else(|| "C:/Windows".into())).join("System32/tar.exe")
+}
+
 fn extract_archive(pkg: &Path, dest: &Path) -> Result<(), String> {
-    let status = Command::new(r"C:\Windows\System32\tar.exe")
-        .args(["-xf", pkg.to_str().unwrap_or(""), "-C", dest.to_str().unwrap_or("")])
+    let status = Command::new(system_tar())
+        .arg("-xf").arg(pkg).arg("-C").arg(dest)
         .status()
         .map_err(|e| e.to_string())?;
     if !status.success() {
@@ -560,9 +601,7 @@ fn apply_variant(root: &Path, variant: lib::Variant, _es: bool) -> Result<(), St
     }
     // No dejar una segunda copia de los datos de policia en extras\.
     let _ = fs::remove_dir_all(extras.join("data"));
-    lib::write_menus(&cfg, variant.menus_value()).map_err(|e| e.to_string())?;
     let env = lib::detect_env(root);
-    let enabled_vise = env.vise && (variant == lib::Variant::Auto || variant.menus_value().contains("vise_"));
     if env.vise && !files.is_empty() {
         // Minimal proxy plugin (the main DLL stays only in mods/).
         let proxy_src = extras.join("proxy/radio-subs-vise.asi");
@@ -584,12 +623,18 @@ fn apply_variant(root: &Path, variant: lib::Variant, _es: bool) -> Result<(), St
                 }
             }
         }
-        let env2 = lib::detect_env(root);
-        if enabled_vise && !(env2.bridge && env2.script) {
-            return Err("no se pudieron copiar los extras de VISE".into());
-        }
     }
     lib::migrate_old_plugin(root).map_err(|e| e.to_string())?;
+    let actual = lib::detect_env(root);
+    let available = variant.menus_value().split(',').filter(|m| match *m {
+        "vise_kit" => actual.vise && actual.bridge && actual.script && actual.ui_kit,
+        "vise_apps" => actual.vise && actual.bridge && actual.vise_apps,
+        _ => true,
+    }).collect::<Vec<_>>().join(",");
+    if available != variant.menus_value() {
+        Log { es: _es }.p("Via de VISE no disponible; se conserva F4.", "VISE route unavailable; F4 remains enabled.");
+    }
+    lib::write_menus(&cfg, &available).map_err(|e| e.to_string())?;
     Ok(())
 }
 
@@ -707,161 +752,7 @@ fn download_verify_install(rel: &Release, root: &Path, variant: lib::Variant, es
 
 // ---------------------------------------------------------------- dependencias oficiales
 
-fn extract_to_temp(zip: &[u8], tag: &str) -> Result<PathBuf, String> {
-    let work = temp_dir(tag);
-    let z = work.join("dep.zip");
-    fs::write(&z, zip).map_err(|e| e.to_string())?;
-    let out = work.join("x");
-    fs::create_dir_all(&out).map_err(|e| e.to_string())?;
-    extract_archive(&z, &out)?;
-    Ok(out)
-}
-
-fn copy_dep_files(plan: Vec<(PathBuf, PathBuf)>, es: bool) -> Result<usize, String> {
-    let n = plan.len();
-    for (_, dst) in &plan {
-        target_ok(dst, es)?;
-    }
-    apply_plan(plan, es)?;
-    Ok(n)
-}
-
-fn install_vise_official(root: &Path, es: bool, log: &Log) -> Result<usize, String> {
-    let body = http_ok(
-        "https://api.github.com/repos/letilav0/VISE/releases/latest",
-        MAX_API,
-    )?;
-    let j = lib::parse_json(&String::from_utf8_lossy(&body)).ok_or("JSON VISE invalido")?;
-    if j.get("draft").and_then(lib::Json::as_bool) == Some(true)
-        || j.get("prerelease").and_then(lib::Json::as_bool) == Some(true)
-    {
-        return Err(if es {
-            "la ultima release de VISE no es estable".into()
-        } else {
-            "latest VISE release is not stable".into()
-        });
-    }
-    let assets = j.get("assets").and_then(lib::Json::as_arr).ok_or("sin assets")?;
-    let asset = assets
-        .iter()
-        .find(|a| {
-            a.get("name")
-                .and_then(lib::Json::as_str)
-                .is_some_and(|n| n.ends_with(".zip"))
-        })
-        .ok_or("VISE no publica zip")?;
-    let url = asset.get("browser_download_url").and_then(lib::Json::as_str).unwrap_or("");
-    if !url.starts_with("https://github.com/letilav0/VISE/releases/download/") {
-        return Err("URL de VISE no oficial".into());
-    }
-    log.p(&format!("Descargando VISE: {url}"), &format!("Downloading VISE: {url}"));
-    let zip = http_ok(url, MAX_PKG)?;
-    let hash = lib::hex(&lib::sha256(&zip));
-    let digest = asset.get("digest").and_then(lib::Json::as_str).unwrap_or("");
-    if let Some(expected) = digest.strip_prefix("sha256:") {
-        if !hash.eq_ignore_ascii_case(expected) {
-            return Err(format!("SHA-256 de VISE no coincide: {hash}"));
-        }
-    } else {
-        log.p(
-            &format!("El autor no publica SHA-256. Hash calculado: {hash}"),
-            &format!("Author publishes no SHA-256. Computed hash: {hash}"),
-        );
-        let r = ask(if es { "Continuar? S/N: " } else { "Continue? Y/N: " });
-        if !yes(&r) {
-            return Err(if es { "cancelado" } else { "cancelled" }.into());
-        }
-    }
-    let out = extract_to_temp(&zip, "visedep")?;
-    let mut plan = Vec::new();
-    fn collect(dir: &Path, files: &mut Vec<PathBuf>) -> Result<(), String> {
-        for e in fs::read_dir(dir).map_err(|e| e.to_string())? {
-            let e = e.map_err(|e| e.to_string())?;
-            let p = e.path();
-            let meta = fs::symlink_metadata(&p).map_err(|e| e.to_string())?;
-            if meta.file_type().is_symlink() || is_reparse(&p) {
-                return Err("enlace en dependencia".into());
-            }
-            if meta.is_dir() {
-                collect(&p, files)?;
-            } else {
-                files.push(p);
-            }
-        }
-        Ok(())
-    }
-    let mut files = Vec::new();
-    collect(&out, &mut files)?;
-    for f in files {
-        let name = f.file_name().unwrap().to_string_lossy().to_ascii_lowercase();
-        let dst = if name == "vise_core.dll" {
-            Some(root.join("vise_core.dll"))
-        } else if name == "vise-luau.asi" {
-            Some(root.join("plugins/vise-luau.asi"))
-        } else if name == "ui_kit_atlas.png" || (name.starts_with("ui_kit") && (name.ends_with(".luau") || name.ends_with(".png"))) {
-            Some(root.join("scripts/lib").join(f.file_name().unwrap()))
-        } else if name == "vise.ini" && !root.join("vise.ini").exists() {
-            Some(root.join("vise.ini"))
-        } else {
-            None
-        };
-        if let Some(dst) = dst {
-            plan.push((f, dst));
-        }
-    }
-    if !plan.iter().any(|(_, d)| d.file_name().is_some_and(|n| n == "vise_core.dll")) {
-        return Err("el zip de VISE no trae vise_core.dll".into());
-    }
-    let n = copy_dep_files(plan, es)?;
-    let _ = fs::remove_dir_all(out.parent().unwrap());
-    Ok(n)
-}
-
-fn install_vise_apps_official(root: &Path, es: bool, log: &Log) -> Result<usize, String> {
-    let body = http_ok(
-        "https://api.github.com/repos/bagelshootingvertigo/vise-apps/releases/tags/v0.2.0",
-        MAX_API,
-    )?;
-    let j = lib::parse_json(&String::from_utf8_lossy(&body)).ok_or("JSON vise-apps invalido")?;
-    let assets = j.get("assets").and_then(lib::Json::as_arr).ok_or("sin assets")?;
-    let asset = assets
-        .iter()
-        .find(|a| a.get("name").and_then(lib::Json::as_str).is_some_and(|n| n.ends_with(".zip")))
-        .ok_or("vise-apps 0.2.0 no publica zip")?;
-    let url = asset.get("browser_download_url").and_then(lib::Json::as_str).unwrap_or("");
-    if !url.starts_with("https://github.com/bagelshootingvertigo/vise-apps/") {
-        return Err("URL de vise-apps no oficial".into());
-    }
-    log.p(&format!("Descargando vise-apps: {url}"), &format!("Downloading vise-apps: {url}"));
-    let zip = http_ok(url, MAX_PKG)?;
-    let hash = lib::hex(&lib::sha256(&zip));
-    if hash != VISE_APPS_SHA {
-        return Err(format!("SHA-256 de vise-apps no coincide: {hash}"));
-    }
-    let out = extract_to_temp(&zip, "vappsdep")?;
-    fn find(dir: &Path, name: &str, out: &mut Option<PathBuf>) -> Result<(), String> {
-        for e in fs::read_dir(dir).map_err(|e| e.to_string())? {
-            let e = e.map_err(|e| e.to_string())?;
-            let p = e.path();
-            let meta = fs::symlink_metadata(&p).map_err(|e| e.to_string())?;
-            if meta.file_type().is_symlink() || is_reparse(&p) {
-                return Err("enlace en dependencia".into());
-            }
-            if meta.is_dir() {
-                find(&p, name, out)?;
-            } else if p.file_name().is_some_and(|n| n.to_string_lossy().eq_ignore_ascii_case(name)) {
-                *out = Some(p);
-            }
-        }
-        Ok(())
-    }
-    let mut found = None;
-    find(&out, "vise-mod-settings.asi", &mut found)?;
-    let src = found.ok_or("el zip no trae vise-mod-settings.asi")?;
-    let n = copy_dep_files(vec![(src, root.join("plugins/vise-mod-settings.asi"))], es)?;
-    let _ = fs::remove_dir_all(out.parent().unwrap());
-    Ok(n)
-}
+use dependency::{install_vise_official, install_vise_apps_official};
 
 fn offer_dependencies(root: &Path, variant: lib::Variant, es: bool, log: &Log, allow_prompt: bool) {
     if !allow_prompt {
@@ -892,11 +783,8 @@ fn offer_dependencies(root: &Path, variant: lib::Variant, es: bool, log: &Log, a
             let _ = Command::new("cmd").args(["/c", "start", "", VISE_URL]).spawn();
         }
         env = lib::detect_env(root);
-        if !env.vise && !(needs_apps && !env.vise_apps) {
-            return;
-        }
     }
-    if needs_apps && !env.vise_apps {
+    if env.vise && needs_apps && !env.vise_apps {
         log.p(
             "Falta vise-apps 0.2.0 (oficial). Puedes instalarlo ahora (SHA-256 verificado) o abrir su pagina.",
             "vise-apps 0.2.0 is missing (official). You can install it now (SHA-256 verified) or open its page.",
@@ -980,8 +868,11 @@ fn run(es: bool) -> Result<(), String> {
         }
         p
     };
-    if !root.is_dir() {
-        return Err(if es { "carpeta de VODKA no valida".into() } else { "invalid VODKA folder".into() });
+    if !root.join("vodka.exe").is_file() {
+        return Err(if es { "carpeta de VODKA no valida (falta vodka.exe)".into() } else { "invalid VODKA folder (vodka.exe missing)".into() });
+    }
+    if game_running() {
+        return Err("Cierra el juego antes de instalar / Close the game before installing.".into());
     }
     println!();
     log.p(&format!("Carpeta de VODKA: {}", root.display()), &format!("VODKA folder: {}", root.display()));
@@ -999,6 +890,8 @@ fn run(es: bool) -> Result<(), String> {
     let has_mod = root.join("mods/radio-subs/version.txt").is_file();
     let action = if let Some(a) = arg_action {
         if a.starts_with("inst") { "instalar".to_string() } else { "actualizar".to_string() }
+    } else if auto_yes {
+        "instalar".to_string()
     } else {
         log.p("¿Que quieres hacer?", "What do you want to do?");
         log.p("  1) Instalar", "  1) Install");
@@ -1035,13 +928,15 @@ fn run(es: bool) -> Result<(), String> {
             .copied()
             .find(|v| v.id() == id)
             .ok_or("unknown --variant")?
+    } else if auto_yes {
+        recomm
     } else {
         let rec_n = lib::VARIANTS.iter().position(|v| *v == recomm).unwrap_or(0) + 1;
         loop {
             let r = ask(&format!(
                 "{} [{}-5] ({} = {rec_n}): ",
                 if es { "Opcion" } else { "Choice" },
-                lib::VARIANTS.len(),
+                1,
                 if es { "Intro" } else { "Enter" }
             ));
             if r.trim().is_empty() {

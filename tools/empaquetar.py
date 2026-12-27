@@ -26,7 +26,7 @@ Uso:
   python tools/empaquetar.py --asi <ruta/radio_subs.dll> \
       --policia-textos <ruta/policia-textos.bin> \
       --policia-huellas <ruta/policia-huellas.bin> \
-      --version 0.2.0-beta --out <carpeta_salida> \
+      --version 0.2.1-beta --out <carpeta_salida> \
       [--proxy <ruta/radio_subs_vise_proxy.dll>] \
       [--rar "C:/Program Files/WinRAR/Rar.exe"]
 """
@@ -133,7 +133,7 @@ def main() -> int:
     ap.add_argument("--proxy", default=None, help="radio_subs_vise_proxy.dll (default: auto)")
     ap.add_argument("--policia-textos", required=True, help="policia-textos.bin (catalogo ES/EN de la policia)")
     ap.add_argument("--policia-huellas", required=True, help="policia-huellas.bin (indice de huellas de la policia)")
-    ap.add_argument("--version", required=True, help="e.g. 0.2.0-beta")
+    ap.add_argument("--version", required=True, help="e.g. 0.2.1-beta")
     ap.add_argument("--out", required=True)
     ap.add_argument("--rar", default=r"C:\Program Files\WinRAR\Rar.exe")
     args = ap.parse_args()

@@ -13,7 +13,13 @@ para elegir la vía y copiar los extras de VISE y los datos de policía.
 
 Requisitos: VODKA 0.7.5 o posterior, con GTA VI versión 1.0.2.1.
 
-## Novedades de la 0.2.0-beta
+## Novedades de la 0.2.1-beta
+- Actualizador interactivo reparado y VISE oficial instalado sin pisar ficheros.
+  Si falla VISE o vise-apps, F4 y los datos de policía siguen disponibles.
+- Si `actualizar.cmd` de la 0.2.0-beta falla, usa el instalador .exe o copia
+  los archivos del .rar encima conservando `config.ini` y `estilo.ini`.
+
+## Incluido desde 0.2.0-beta
 - Subtítulos de la radio de policía (centralita y agentes) en ES/EN.
 - Menú F4 propio: paleta tropical, descripciones por opción, ratón y mando;
   bloquea la cámara y los controles del juego mientras está abierto.
@@ -136,7 +142,13 @@ and copy the VISE extras and the police data.
 
 Requires VODKA 0.7.5 or later, GTA VI build 1.0.2.1.
 
-## What is new in 0.2.0-beta
+## What is new in 0.2.1-beta
+- The updater accepts input again and installs official VISE without replacing
+  existing files. F4 and police data remain available if a dependency fails.
+- If the 0.2.0-beta updater fails, use the .exe installer or copy the .rar
+  files over the old install, keeping `config.ini` and `estilo.ini`.
+
+## Included since 0.2.0-beta
 - Police radio subtitles (dispatcher and officers) in ES/EN.
 - Own F4 menu: tropical palette, per-option descriptions, mouse and gamepad;
   blocks the camera and game controls while open.

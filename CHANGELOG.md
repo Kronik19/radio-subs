@@ -1,5 +1,10 @@
 # Changelog / Registro de cambios
 
+## 0.2.1-beta — 2026-12-27
+
+- **ES:** `actualizar.cmd` vuelve a admitir respuestas. El actualizador y el instalador seleccionan y verifican el Runner Bundle oficial de VISE y conservan los archivos existentes. Si VISE o vise-apps no se pueden instalar, el mod conserva F4 y los datos de policía.
+- **EN:** `actualizar.cmd` accepts input again. Both installers select and verify the official VISE Runner Bundle without overwriting existing files. If VISE or vise-apps cannot be installed, F4 and the police radio data remain available.
+
 ## 0.2.0-beta — 2026-12-27
 
 ### Español
