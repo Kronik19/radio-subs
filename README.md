@@ -2,9 +2,17 @@ Público: jugadores y desarrolladores (ES + EN). Guía para personas y guía par
 
 # radio-subs 0.2.1-beta
 
+![radio-subs: subtítulos de podcasts y radio de policía para GTA VI](docs/imagenes/portada.jpg)
+
 Subtítulos para los podcasts de la radio de GTA VI y para la radio de policía
 (centralita y agentes) en español e inglés, como mod `.asi` independiente para
 VODKA: no modifica VODKA ni el juego y sigue funcionando tras actualizar VODKA.
+
+| Radio de policía / Police radio | Menú F4 / F4 menu |
+| --- | --- |
+| ![Subtítulos de la radio de policía](docs/imagenes/policia.jpg) | ![Menú F4 de radio-subs](docs/imagenes/menu-f4.jpg) |
+
+*Ilustraciones, no capturas del juego; el menú sí es el del mod. / Artwork, not in-game screenshots; the menu is the mod's own.*
 
 ## Características
 
