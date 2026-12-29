@@ -107,9 +107,10 @@ unsafe extern "system" fn wndproc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LR
 }
 
 /// The game's main window: the largest visible top-level window of this process that is not ours.
-fn game_window(ours: HWND) -> Option<HWND> {
+fn game_window(ours: HWND, prompt: Option<HWND>) -> Option<HWND> {
     struct Find {
         ours: HWND,
+        prompt: Option<HWND>,
         best: Option<(i64, HWND)>,
     }
     unsafe extern "system" fn each(h: HWND, lp: LPARAM) -> BOOL {
@@ -118,7 +119,11 @@ fn game_window(ours: HWND) -> Option<HWND> {
         let mut pid = 0;
         unsafe {
             GetWindowThreadProcessId(h, Some(&mut pid));
-            if pid == GetCurrentProcessId() && h != find.ours && IsWindowVisible(h).as_bool() {
+            if pid == GetCurrentProcessId()
+                && h != find.ours
+                && Some(h) != find.prompt
+                && IsWindowVisible(h).as_bool()
+            {
                 let mut r = RECT::default();
                 if GetClientRect(h, &mut r).is_ok() {
                     let area = i64::from(r.right - r.left) * i64::from(r.bottom - r.top);
@@ -130,7 +135,7 @@ fn game_window(ours: HWND) -> Option<HWND> {
         }
         BOOL(1)
     }
-    let mut find = Find { ours, best: None };
+    let mut find = Find { ours, prompt, best: None };
     unsafe {
         let _ = EnumWindows(Some(each), LPARAM(&mut find as *mut Find as isize));
     }
@@ -1382,9 +1387,12 @@ pub fn run(store: Store, mut settings: Settings) {
                 }
             }
             if game.is_none_or(|g| !IsWindow(Some(g)).as_bool()) || tick % 40 == 0 {
-                game = game_window(ours);
+                game = game_window(ours, prompt.as_deref().map(crate::menu_prompt::Prompt::window));
             }
             let Some(g) = game else {
+                if let Some(p) = prompt.as_mut().filter(|p| p.is_visible()) {
+                    p.hide();
+                }
                 // The game window vanished while the menu was open: never leave
                 // input suppressed behind a hidden/closed window.
                 if menu.take().is_some() {
@@ -1443,6 +1451,7 @@ pub fn run(store: Store, mut settings: Settings) {
                     }
                 }
             }
+            let can_input = can_input && !prompt.as_ref().is_some_and(|p| p.is_visible());
             // Track the key even while focus moves between the game and the
             // menu: gating the read itself made a held F3 look "released"
             // during the hand-over and reopened the menu right after closing.

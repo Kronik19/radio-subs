@@ -1,6 +1,7 @@
 //! Small independent GDI window for the one-time conflict prompt and the
 //! old-updater notice. Keyboard (arrows/Enter/Esc) and XInput (dpad/A/B).
-use std::ffi::c_void;
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, RECT, WPARAM};
@@ -73,7 +74,7 @@ impl Pad {
 }
 
 enum Shown {
-    Notice(Notice, Vec<PromptChoice>),
+    Notice(Notice, Vec<PromptChoice>, bool),
 }
 
 pub(crate) enum Answer {
@@ -81,10 +82,18 @@ pub(crate) enum Answer {
     Hint,
 }
 
+// Separate allocation: synchronous window messages may arrive while `frame`
+// or `hide` holds &mut Prompt. The WndProc never borrows Prompt itself.
+#[derive(Default)]
+struct WindowState {
+    selected: Cell<usize>,
+    shown: RefCell<Option<Shown>>,
+    close_requested: Cell<bool>,
+}
+
 pub(crate) struct Prompt {
     hwnd: HWND,
-    selected: usize,
-    shown: Option<Shown>,
+    state: Rc<WindowState>,
     keys: [bool; 4],
     pad: Pad,
     pub answer: Option<Answer>,
@@ -100,18 +109,26 @@ const C_SEL: COLORREF = COLORREF(0x00304A38);
 const C_ACCENT: COLORREF = COLORREF(0x0078D090);
 
 unsafe extern "system" fn wndproc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    // Owned by Prompt, accessed on the window thread only. Drop clears it
+    // before DestroyWindow, and it is null during CreateWindowExW.
+    let ptr = unsafe { GetWindowLongPtrW(h, GWLP_USERDATA) } as *const WindowState;
+    let state = unsafe { ptr.as_ref() };
     match m {
         WM_PAINT => {
-            // SAFETY: we own the window and its user data.
-            let ptr = unsafe { GetWindowLongPtrW(h, GWLP_USERDATA) } as *const Prompt;
             let mut ps = PAINTSTRUCT::default();
             let dc = unsafe { BeginPaint(h, &mut ps) };
-            if !ptr.is_null() {
-                let p = unsafe { &*ptr };
-                unsafe { p.paint(dc) };
+            if let Some(state) = state {
+                unsafe { state.paint(h, dc) };
             }
             unsafe {
                 let _ = EndPaint(h, &ps);
+            }
+            LRESULT(0)
+        }
+        WM_CLOSE if state.is_some() => {
+            // Keep the HWND alive; frame treats closing exactly like Esc.
+            if let Some(state) = state {
+                state.close_requested.set(true);
             }
             LRESULT(0)
         }
@@ -121,7 +138,7 @@ unsafe extern "system" fn wndproc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LR
 }
 
 impl Prompt {
-    pub fn new() -> Option<Self> {
+    pub fn new() -> Option<Box<Self>> {
         unsafe {
             let instance = GetModuleHandleW(None).ok()?;
             let class = WNDCLASSW {
@@ -146,32 +163,32 @@ impl Prompt {
                 None,
             )
             .ok()?;
-            let mut prompt = Self {
+            let prompt = Box::new(Self {
                 hwnd,
-                selected: 0,
-                shown: None,
+                state: Rc::new(WindowState::default()),
                 keys: [false; 4],
                 pad: Pad::new(),
                 answer: None,
-            };
-            SetWindowLongPtrW(hwnd, GWLP_USERDATA, &mut prompt as *mut Prompt as isize);
+            });
+            SetWindowLongPtrW(hwnd, GWLP_USERDATA, Rc::as_ptr(&prompt.state) as isize);
             Some(prompt)
         }
     }
 
-    unsafe fn paint(&self, dc: HDC) {
-        let mut bg = unsafe { CreateSolidBrush(C_BG) };
+}
+
+impl WindowState {
+    unsafe fn paint(&self, hwnd: HWND, dc: HDC) {
+        let bg = unsafe { CreateSolidBrush(C_BG) };
         let mut rect = RECT::default();
         unsafe {
-            GetClientRect(self.hwnd, &mut rect);
+            let _ = GetClientRect(hwnd, &mut rect);
             FillRect(dc, &rect, bg);
             let _ = DeleteObject(bg.into());
         }
-        let Some(shown) = &self.shown else { return };
-        let (notice, options) = match shown {
-            Shown::Notice(n, o) => (n, o),
-        };
-        let english = crate::settings_bridge::current().menu_english();
+        let shown = self.shown.borrow();
+        let Some(Shown::Notice(notice, options, english)) = shown.as_ref() else { return };
+        let english = *english;
         let text = |s: &str, y: i32, color: COLORREF, font: HFONT, dc: HDC| {
             let wide: Vec<u16> = s.encode_utf16().collect();
             let mut r = RECT { left: 28, top: y, right: W - 28, bottom: H - 10 };
@@ -200,7 +217,7 @@ impl Prompt {
             for (i, opt) in options.iter().enumerate() {
                 let label = if english { opt.label_en } else { opt.label_es };
                 let row = RECT { left: 20, top: y, right: W - 20, bottom: y + 38 };
-                if i == self.selected {
+                if i == self.selected.get() {
                     let mut br = CreateSolidBrush(C_SEL);
                     FillRect(dc, &row, br);
                     let _ = DeleteObject(br.into());
@@ -209,12 +226,12 @@ impl Prompt {
                     FillRect(dc, &bar, ab);
                     let _ = DeleteObject(ab.into());
                 }
-                let prefix = if i == self.selected { "> " } else { "  " };
+                let prefix = if i == self.selected.get() { "> " } else { "  " };
                 let line = format!("{prefix}{}  {label}", i + 1);
                 let mut r = RECT { left: 34, top: y + 7, right: W - 24, bottom: y + 40 };
                 let wide: Vec<u16> = line.encode_utf16().collect();
                 let old = SelectObject(dc, font_opt.into());
-                SetTextColor(dc, if i == self.selected { C_TXT } else { C_MUTED });
+                SetTextColor(dc, if i == self.selected.get() { C_TXT } else { C_MUTED });
                 SetBkMode(dc, TRANSPARENT);
                 DrawTextW(dc, &mut wide.clone(), &mut r, DT_LEFT | DT_SINGLELINE | DT_END_ELLIPSIS);
                 let _ = SelectObject(dc, old);
@@ -226,6 +243,9 @@ impl Prompt {
         }
     }
 
+}
+
+impl Prompt {
     fn key_edge(&mut self) -> Option<(i32, i32, i32, i32)> {
         let keys = unsafe {
             [
@@ -248,13 +268,13 @@ impl Prompt {
     /// Drives the prompt from the overlay loop. Returns true while the notice
     /// is currently on screen.
     pub fn frame(&mut self, request: Option<Notice>, game: RECT) -> bool {
-        let english = crate::settings_bridge::current().menu_english();
-        let _ = english;
-        if self.shown.is_none() {
+        if !self.is_visible() {
             if let Some(notice) = request {
                 let options = notice.options();
-                self.selected = 0;
-                self.shown = Some(Shown::Notice(notice, options));
+                let english = crate::settings_bridge::current().menu_english();
+                self.state.selected.set(0);
+                self.state.close_requested.set(false);
+                self.state.shown.replace(Some(Shown::Notice(notice, options, english)));
                 self.answer = None;
                 let x = game.left + (game.right - game.left - W) / 2;
                 let y = game.top + (game.bottom - game.top - H) / 2;
@@ -266,80 +286,66 @@ impl Prompt {
                 return false;
             }
         }
-        let Some(shown) = &self.shown else { return false };
-        let (_, options) = match shown {
-            Shown::Notice(n, o) => (n, o),
-        };
-        let count = options.len();
-        let options_choices: Vec<crate::menu_modes::Choice> =
-            options.iter().map(|o| o.choice).collect();
-        let is_hint = matches!(shown, Shown::Notice(Notice::ExtrasHint, _));
-        let mut changed = false;
-        let mut confirm = false;
-        let mut back = false;
+        let mut keys = (0, 0, 0, 0);
+        let mut pad = 0;
         if unsafe { GetForegroundWindow() } == self.hwnd {
-            if let Some((up, down, enter, esc)) = self.key_edge() {
-                if up != 0 && count > 0 {
-                    self.selected = (self.selected + count - 1) % count;
-                    changed = true;
-                }
-                if down != 0 && count > 0 {
-                    self.selected = (self.selected + 1) % count;
-                    changed = true;
-                }
-                if enter != 0 {
-                    confirm = true;
-                }
-                if esc != 0 {
-                    back = true;
-                }
-            }
-            let edge = self.pad.poll();
-            if edge & 0x0001 != 0 && count > 0 {
-                self.selected = (self.selected + count - 1) % count;
-                changed = true;
-            }
-            if edge & 0x0002 != 0 && count > 0 {
-                self.selected = (self.selected + 1) % count;
-                changed = true;
-            }
-            if edge & 0x1000 != 0 {
-                confirm = true;
-            }
-            if edge & 0x2000 != 0 {
-                back = true;
-            }
+            keys = self.key_edge().unwrap_or_default();
+            pad = self.pad.poll();
         }
+        self.apply_input(keys, pad);
+        true
+    }
+
+    fn apply_input(&mut self, (up, down, enter, esc): (i32, i32, i32, i32), pad: u16) {
+        let (changed, answer) = {
+            let shown = self.state.shown.borrow();
+            let Some(Shown::Notice(notice, options, _)) = shown.as_ref() else { return };
+            let count = options.len();
+            let mut selected = self.state.selected.get();
+            let previous = selected;
+            for (move_up, move_down) in [(up != 0, down != 0), (pad & 1 != 0, pad & 2 != 0)] {
+                if move_up {
+                    selected = (selected + count - 1) % count;
+                }
+                if move_down {
+                    selected = (selected + 1) % count;
+                }
+            }
+            self.state.selected.set(selected);
+            let back = self.state.close_requested.replace(false) || esc != 0 || pad & 0x2000 != 0;
+            let answer = (back || enter != 0 || pad & 0x1000 != 0).then(|| {
+                if matches!(notice, Notice::ExtrasHint) {
+                    Answer::Hint
+                } else {
+                    // Esc/B/Close chooses the safe last option.
+                    Answer::Conflict(options[if back { count - 1 } else { selected }].choice)
+                }
+            });
+            (selected != previous, answer)
+        };
         if changed {
             unsafe {
                 let _ = InvalidateRect(Some(self.hwnd), None, true);
             }
         }
-        if confirm || back {
-            let choice = if back || is_hint {
-                if back {
-                    // Esc/B picks Keep (the last option of each conflict list
-                    // is the safe "keep/leave off" answer).
-                    options_choices.last().copied().unwrap_or(crate::menu_modes::Choice::Keep)
-                } else {
-                    options_choices[self.selected]
-                }
-            } else {
-                options_choices[self.selected]
-            };
-            self.answer = Some(if is_hint { Answer::Hint } else { Answer::Conflict(choice) });
+        if let Some(answer) = answer {
+            self.answer = Some(answer);
             self.hide();
         }
-        true
+    }
+
+    pub fn window(&self) -> HWND {
+        self.hwnd
     }
 
     pub fn is_visible(&self) -> bool {
-        self.shown.is_some()
+        self.state.shown.borrow().is_some()
     }
 
     pub fn hide(&mut self) {
-        self.shown = None;
-        self.selected = 0;
+        self.state.shown.replace(None);
+        self.state.selected.set(0);
+        self.state.close_requested.set(false);
         unsafe {
             let _ = ShowWindow(self.hwnd, SW_HIDE);
         }
@@ -349,6 +355,7 @@ impl Prompt {
 impl Drop for Prompt {
     fn drop(&mut self) {
         unsafe {
+            SetWindowLongPtrW(self.hwnd, GWLP_USERDATA, 0);
             let _ = DestroyWindow(self.hwnd);
         }
     }
@@ -359,10 +366,69 @@ mod tests {
     use super::*;
 
     #[test]
+    fn navigation_escape_and_close_choose_the_expected_answers() {
+        use crate::menu_modes::{Choice, Conflict};
+        let mut prompt = Prompt::new().unwrap();
+        let show = |p: &Prompt, n: Notice| {
+            let options = n.options();
+            p.state.shown.replace(Some(Shown::Notice(n, options, false)));
+        };
+        let conflict = Notice::Conflict(Conflict::KeyCollision { owners: vec!["VISE".into()] });
+        show(&prompt, conflict.clone());
+        prompt.apply_input((0, 1, 0, 0), 0);
+        prompt.apply_input((0, 0, 1, 0), 0);
+        assert!(matches!(prompt.answer.take(), Some(Answer::Conflict(Choice::SetKey(6)))));
+        assert!(!prompt.is_visible());
+
+        for close in [false, true] {
+            show(&prompt, conflict.clone());
+            if close {
+                unsafe { SendMessageW(prompt.hwnd, WM_CLOSE, None, None); }
+                assert!(unsafe { IsWindow(Some(prompt.hwnd)) }.as_bool());
+            }
+            prompt.apply_input((0, 0, 0, i32::from(!close)), 0);
+            assert!(matches!(prompt.answer.take(), Some(Answer::Conflict(Choice::Keep))));
+            assert!(!prompt.is_visible());
+        }
+        show(&prompt, Notice::ExtrasHint);
+        unsafe { SendMessageW(prompt.hwnd, WM_CLOSE, None, None); }
+        prompt.apply_input((0, 0, 0, 0), 0);
+        assert!(matches!(prompt.answer.take(), Some(Answer::Hint)));
+        assert!(!prompt.is_visible());
+        let hwnd = prompt.hwnd;
+        drop(prompt);
+        assert!(!unsafe { IsWindow(Some(hwnd)) }.as_bool());
+    }
+
+    #[test]
     fn answer_variants_distinguish_hint_from_conflict() {
         let a = Answer::Conflict(crate::menu_modes::Choice::Keep);
         assert!(matches!(a, Answer::Conflict(_)));
         let b = Answer::Hint;
         assert!(matches!(b, Answer::Hint));
+    }
+
+    /// Issue #1: the window kept a pointer to a stack slot that `new` had
+    /// already returned from, so the first WM_PAINT with a notice crashed.
+    #[test]
+    fn window_points_at_the_live_prompt_and_paints_it() {
+        let prompts: Vec<_> = (0..3).map(|_| Prompt::new().expect("prompt window")).collect();
+        for prompt in prompts {
+            let live = Rc::as_ptr(&prompt.state);
+            let stored = unsafe { GetWindowLongPtrW(prompt.hwnd, GWLP_USERDATA) } as *const WindowState;
+            assert_eq!(stored, live, "window data must follow the state");
+            let notice = Notice::ExtrasHint;
+            let options = notice.options();
+            prompt.state.shown.replace(Some(Shown::Notice(notice, options, false)));
+            unsafe {
+                let _ = ShowWindow(prompt.hwnd, SW_SHOWNOACTIVATE);
+                let _ = InvalidateRect(Some(prompt.hwnd), None, true);
+                assert!(UpdateWindow(prompt.hwnd).as_bool());
+                let dc = GetDC(Some(prompt.hwnd));
+                let pixel = GetPixel(dc, 5, 5);
+                ReleaseDC(Some(prompt.hwnd), dc);
+                assert_eq!(pixel, C_BG, "the notice background must be painted");
+            }
+        }
     }
 }

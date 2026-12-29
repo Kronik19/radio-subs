@@ -66,11 +66,11 @@ Aviso de conflicto (una vez, ventana propia GDI sobre el juego, ES/EN según idi
 ```
 python tools/empaquetar.py --asi <radio_subs.dll compilada> \
     --policia-textos <policia-textos.bin> --policia-huellas <policia-huellas.bin> \
-    --version 0.2.1-beta --out <carpeta_salida> \
-    [--proxy <radio_subs_vise_proxy.dll>] [--rar "C:/Program Files/WinRAR/Rar.exe"]
+    --version 0.2.2-beta --out <carpeta_salida> \
+    [--proxy <radio_subs_vise_proxy.dll>] [--rar <ruta-a-Rar.exe>]
 ```
 
-- Compila antes con `build-standalone` (o `cargo build --release --offline` en MSVC) y `--remap-path-prefix` para no dejar rutas locales. El proxy se compila aparte: `cargo build --release --manifest-path vise-proxy/Cargo.toml`.
+- Compila antes con `cargo build --release --offline` en MSVC y `--remap-path-prefix` para no dejar rutas locales. El proxy se compila aparte: `cargo build --release --manifest-path vise-proxy/Cargo.toml`.
 - Genera el `tar.gz` determinista de extras (`proxy/radio-subs-vise.asi`, `vise/radio_subs_settings.luau`, `vise/ui_kit/ui_kit*`, `vise/manual/*/LEEME.txt`, `data/policia-textos.bin`, `data/policia-huellas.bin`), lo pega a `radio-subs.asi`, monta el inventario exacto antiguo y crea `radio-subs-<versión>.rar` con WinRAR. `--proxy` es opcional si el DLL está en la ruta de Cargo (`target/release/radio_subs_vise_proxy.dll`).
 - El paquete debe quedar por debajo de 100 MB para que lo acepte el actualizador viejo (límite de descarga).
 - Firmar después con el script de firma que está fuera del repo (`firmar.ps1 -Paquete <rar> -Tag v<versión>`; un `.sig` por paquete, mismo formato de mensaje; **el signer no necesita cambios**). Publicar el `.rar` y su `.sig`; el SHA-256 del `.rar` va en las notas de la release.
@@ -78,7 +78,7 @@ python tools/empaquetar.py --asi <radio_subs.dll compilada> \
 ## 6. Rutas y pruebas
 
 - Salida de ejemplo: `<carpeta_salida>/radio-subs-<versión>.rar` y `radio-subs-instalador-<versión>.exe` (más `target-instalador/release/radio-subs-instalador.exe`).
-- Rust del mod: `cargo test --release --lib --offline` (incluye `menu_modes`, `settings_bridge`, puente VISE y anclaje por canal; 151 tests).
+- Rust del mod: `cargo test --release --lib --offline` (incluye `menu_modes`, `settings_bridge`, puente VISE y anclaje por canal; 153 tests).
 - Proxy: `cargo test --release --manifest-path vise-proxy/Cargo.toml --offline` (lógica pura del proxy: presente/ausente/tardío/otra versión y ambos órdenes; 6 tests).
 - PowerShell: `test-actualizador.ps1` (recomendación, menú ES/EN, viejo 0.1.3 y 0.1.2, `:tras_viejo` real con `cmd.exe` y ±1..±40, extras, proxy y migración de `plugins/radio-subs.asi` viejo nuestro frente a un fichero ajeno, ui_kit sin pisar, dependencias simuladas). Sin red.
 - Instalador: `cd instalador && cargo test --release --offline` (12 tests, incluida la selección del ZIP y el plan de copia).
@@ -112,8 +112,8 @@ Shows the route choice (recommended marked, integration and requirements) **befo
 
 ## 5. Packaging
 
-`python tools/empaquetar.py --asi <dll> --policia-textos <policia-textos.bin> --policia-huellas <policia-huellas.bin> --version 0.2.1-beta --out <dir> [--proxy <dll>]` builds the deterministic extras payload (`proxy/radio-subs-vise.asi`, VISE `ui_kit`, manual guides and both police data files), appends it to the DLL, stages the exact legacy inventory and creates the `.rar`. Build the proxy with `cargo build --release --manifest-path vise-proxy/Cargo.toml`. The package must stay under 100 MB for the old updater's download cap. Sign with the external signing script (`firmar.ps1 -Paquete <rar> -Tag v<version>`, unchanged; one `.sig` per package); publish `.rar` + `.sig` and the `.rar` SHA-256 in release notes.
+`python tools/empaquetar.py --asi <dll> --policia-textos <policia-textos.bin> --policia-huellas <policia-huellas.bin> --version 0.2.2-beta --out <dir> [--proxy <dll>]` builds the deterministic extras payload (`proxy/radio-subs-vise.asi`, VISE `ui_kit`, manual guides and both police data files), appends it to the DLL, stages the exact legacy inventory and creates the `.rar`. Build the proxy with `cargo build --release --manifest-path vise-proxy/Cargo.toml`. The package must stay under 100 MB for the old updater's download cap. Sign with the external signing script (`firmar.ps1 -Paquete <rar> -Tag v<version>`, unchanged; one `.sig` per package); publish `.rar` + `.sig` and the `.rar` SHA-256 in release notes.
 
 ## 6. Tests
 
-Mod tests via `cargo test --release --lib --offline` (151 tests), proxy tests via `cargo test --release --manifest-path vise-proxy/Cargo.toml --offline` (6 tests), PowerShell `test-actualizador.ps1`, installer `cd instalador && cargo test --release --offline` (12 tests), Luau page `python vise/tests/run_tests.py` with `luau` on `PATH` or in `LUAU`. The installer and updater require the official SHA-256 for the Windows x64 VISE Runner Bundle. Missing or incompatible dependencies are skipped and F4 remains available. The old updater cannot copy VISE extras or police data: use the in-game notice and run `actualizar.cmd` again, or the automatic `:tras_viejo` path. If the 0.2.0-beta updater fails before downloading, use the `.exe` or copy the `.rar` contents over the install, keeping `config.ini` and `estilo.ini`.
+Mod tests via `cargo test --release --lib --offline` (153 tests), proxy tests via `cargo test --release --manifest-path vise-proxy/Cargo.toml --offline` (6 tests), PowerShell `test-actualizador.ps1`, installer `cd instalador && cargo test --release --offline` (12 tests), Luau page `python vise/tests/run_tests.py` with `luau` on `PATH` or in `LUAU`. The installer and updater require the official SHA-256 for the Windows x64 VISE Runner Bundle. Missing or incompatible dependencies are skipped and F4 remains available. The old updater cannot copy VISE extras or police data: use the in-game notice and run `actualizar.cmd` again, or the automatic `:tras_viejo` path. If the 0.2.0-beta updater fails before downloading, use the `.exe` or copy the `.rar` contents over the install, keeping `config.ini` and `estilo.ini`.

@@ -144,7 +144,7 @@ local function locale(lang: string)
         reset_pos_result = if es then "Posición restablecida." else "Position reset.",
         saved_error = if es then "No se pudo guardar el ajuste." else "Could not save this setting.",
         bridge_missing = if es then "radio-subs: puente VISE no disponible; página de ajustes desactivada." else "radio-subs: VISE bridge not available; settings page disabled.",
-        version_text = "radio-subs " .. "0.2.1-beta",
+        version_text = "radio-subs " .. "0.2.2-beta",
     }
 end
 

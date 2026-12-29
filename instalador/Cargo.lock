@@ -4,4 +4,4 @@ version = 4
 
 [[package]]
 name = "radio-subs-instalador"
-version = "0.2.1-beta"
+version = "0.2.2-beta"

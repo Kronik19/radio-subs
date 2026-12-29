@@ -1413,6 +1413,7 @@ mod tests {
         b.dismiss_extras_notice().unwrap();
         assert!(!b.extras_notice_pending());
         assert!(std::fs::read_to_string(dir.join(CONFIG_FILE)).unwrap().contains("menu_aviso_extras=1"));
+        assert!(!Bridge::open(dir.clone()).extras_notice_pending());
         // With the VISE extras installed the notice is never shown.
         touch(&tmp.0.join("plugins/radio-subs.asi"));
         touch(&tmp.0.join("scripts/radio_subs_settings.luau"));

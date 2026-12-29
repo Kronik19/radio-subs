@@ -1,5 +1,12 @@
 # Changelog / Registro de cambios
 
+## 0.2.2-beta — 2026-12-29
+
+- ES: Corrige un cierre al iniciar el juego si aparecía el aviso inicial por un
+  conflicto de tecla con otro mod o porque faltaban extras de VISE ([#1](https://github.com/Kronik19/radio-subs/issues/1)).
+- EN: Fixes a crash at game startup when the first-run notice appeared because
+  another mod used the same menu key or VISE extras were missing ([#1](https://github.com/Kronik19/radio-subs/issues/1)).
+
 ## 0.2.1-beta — 2026-12-27
 
 - **ES:** `actualizar.cmd` vuelve a admitir respuestas. El actualizador y el instalador seleccionan y verifican el Runner Bundle oficial de VISE y conservan los archivos existentes. Si VISE o vise-apps no se pueden instalar, el mod conserva F4 y los datos de policía.
